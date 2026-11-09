@@ -10,6 +10,8 @@ let inter=                                         // Dynamic variables related 
 
 	ob:[],                                           // Stores objects (which get displayed on canvas)
 	
+	figures:{sel:0, fig:[], pic:[]},                 // Used to store any figures
+	
 	selectbub:{},                                    // Stores information about the object on which there is a selected sdpeech bubble popup
 	
 	over:{},                                         // Stores the button the mouse is over
@@ -20,6 +22,8 @@ let inter=                                         // Dynamic variables related 
 	mp4quality_radio: { value:"Low"},                // The default quality for mp4    
 	fps: 25,                                         // The frames per second for mp4
 	
+	text_size_radio:{ value:"Normal"},               // Size of text in the interface
+		
 	mx:undefined,                                    // Position of the mouse
 	my:undefined,
 	

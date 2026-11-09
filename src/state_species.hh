@@ -157,6 +157,11 @@ class StateSpecies                         // Stores information about the state
 		void remove_trans_tree();
 		unsigned int get_ind_c(unsigned int i, double ti) const;
 		double get_tra_rate(double tdiv, unsigned int trg) const;
+		vector <TransNormDist> get_trans_norm_dist() const;
+		double sample_trans_norm_dist(const TransNormDist &tnd, double tmin, double tmax, string &warn) const; 
+		double prob_trans_norm_dist(double t, const TransNormDist &tnd, double tmin, double tmax) const;
+		void trans_norm_dist_ind_mod(TransNormDist &tnd, unsigned int trg, const Individual &ind) const;
+		TransNormDist event_trans_norm_dist(unsigned int trg1, unsigned int trg2, double tmin, double tmax, const Individual &ind, const vector <TransNormDist> &trans_norm_dist) const;
 		
 	private:	
 		unsigned int ti_sort;                  // Trigger events which have been sorted
@@ -209,7 +214,6 @@ class StateSpecies                         // Stores information about the state
 		void markov_eqn_recalc_sim(MEUpdate me_up, unsigned int e, unsigned int ti, const vector <double> &popcomb);
 		void markov_vari_value_copy(unsigned int ti);
 		void sort_trig_event(unsigned int ti);
-		//void sample_infecting_ind(unsigned int i, double t, unsigned int tr_gl, IndInfFrom &inf_from, const vector < vector <double> > &popnum_t, const vector < vector <Poss> > &pop_ind);
 		IndInfFrom get_waifw(unsigned int i, double t) const;
 		void update_ind_trans(double t, const IndTraRef &itr, const vector < vector <double> > &popcomb_t);
 		void remove_markov_trans(unsigned int i, double t);

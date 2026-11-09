@@ -71,19 +71,19 @@ Note, on some operating systems its necessary to 'load module load mpi/openmpi-x
 	decomp / decompress - Decompresses the contents within files (for readability).
 		E.g. ./bici-para dir/file.bici decompress   
 	
-### Validation operations:
+### Simulation study operations:
 
-	tornado - Generates scripts used to create a tornado plot (used for validation, see Appendix M of the manual for details).
-		E.g. ./bici-para dir/file.bici tornado 'ic' 'pop-data name="pop" filter="DS=file" dt=10 error="poisson"'
+	tornado - Generates scripts used to create a tornado plot (used for validation, see Appendix N of the manual for details).
+		E.g. ./bici-para dir/file.bici tornado dir2/spec.txt
 	
 	tornado-res - Once the scripts from 'tornado' have been run, this collates the results.
-		E.g. ./bici-para dir/file.bici tornado-res
+		E.g. ./bici-para dir/file.bici tornado-res dir2/spec.txt
 	
-	scan - Generates scripts used to create a tornado plot (used for validation, see Appendix M of the manual for details).
-		E.g. ./bici-para dir/file.bici scan:'\beta range=0.0005,0.002 n=20 log=false' 'ic' 'pop-data name="pop" filter="DS=file" dt=10 error="poisson"'
+	scan - Generates scripts used to create a tornado plot (used for simulation studies, see Appendix N of the manual for details).
+		E.g. ./bici-para dir/file.bici scan dir2/spec.txt
 	
 	scan-res - Once the scripts from 'scan' have been run, this collates the results.
-		E.g. ./bici-para dir/file.bici scan-res:'\beta’
+		E.g. ./bici-para dir/file.bici scan-res dir2/spec.txt
 
 ## MODIFICATION 
 

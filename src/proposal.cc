@@ -109,7 +109,8 @@ Proposal::Proposal(PropType type_, vector <unsigned int> vec, const Model &model
 		gen_mut_info.resize(GEN_UPDATE_MAX);
 		break;
 		
-	case PARAM_PROP: case LOG_PARAM_PROP: case BERNOULLI_PROP:   // Parameter proposals
+	case PARAM_PROP: case DIRECT_SAMPLE_PROP:              // Parameter proposals
+	case LOG_PARAM_PROP: case BERNOULLI_PROP:   
 	case DET_PARAM_PROP: case DET_LOG_PARAM_PROP: case DET_BERNOULLI_PROP:
 	case MBP_PROP: case LOG_MBP_PROP: case MBP_BERNOULLI_PROP: 
 	case IE_VAR_PROP: case IE_COVAR_PROP: case IE_VAR_CV_PROP: 
@@ -149,6 +150,12 @@ Proposal::Proposal(PropType type_, vector <unsigned int> vec, const Model &model
 		p_prop = vec[0];
 		
 		initialise_ind_variable();              // Initialises sampling variables for individual proposals
+		break;
+	
+	case IND_EVENT_RESAMPLE_PROP:             // Individual event time resample
+		if(vec.size() != 1) emsg("error vec num");
+		p_prop = vec[0];
+		initialise_ind_variable(); 
 		break;
 		
 	case IND_MULTI_EVENT_PROP:                 // Individual multi event time proposals
@@ -471,13 +478,15 @@ string Proposal::print_info() const
 		ss << "TRANSMISSION TREE LOCAL MUTATION NUMBER SAMPLER";	
 		break;
 		
-	case PARAM_PROP: case LOG_PARAM_PROP: case BERNOULLI_PROP: 
+	case PARAM_PROP: case DIRECT_SAMPLE_PROP:
+	case LOG_PARAM_PROP: case BERNOULLI_PROP: 
 	case DET_PARAM_PROP: case DET_LOG_PARAM_PROP: case DET_BERNOULLI_PROP:
 	case MBP_PROP: case LOG_MBP_PROP: case MBP_BERNOULLI_PROP: 
 	case IE_VAR_PROP: case IE_COVAR_PROP: case IE_VAR_CV_PROP: 
 		{
 			switch(type){
 			case PARAM_PROP: ss << "PARAMETER SAMPLER for "; break;
+			case DIRECT_SAMPLE_PROP: ss << "DIRECT PARAMETER SAMPLER for "; break;
 			case LOG_PARAM_PROP: ss << "LOG-PARAMETER SAMPLER for "; break;
 			case BERNOULLI_PROP: ss << "BERNOULLI SAMPLER for "; break;
 			case DET_PARAM_PROP: ss << "DET-PARAMETER SAMPLER for "; break;
@@ -573,6 +582,12 @@ string Proposal::print_info() const
 		break;
 		
 	case IND_EVENT_TIME_PROP:
+		{
+			ss << "INDIVIDUAL event time sampler for species " << model.species[p_prop].name;
+		}
+		break;
+		
+	case IND_EVENT_RESAMPLE_PROP:
 		{
 			ss << "INDIVIDUAL event time sampler for species " << model.species[p_prop].name;
 		}
@@ -760,13 +775,15 @@ string Proposal::print_info() const
 		for(auto i = 0u; i < imax; i++){
 			const auto &al = affect_like[i];
 			ss << output.print_affect_like(al);
-				
-			auto num = 1u;
-			while(i+1 < imax && al.type == affect_like[i+1].type && equal_vec(al.list,affect_like[i+1].list)){
-				num++;
-				i++;
-			};  
-			if(num > 1) ss << "*" << num;
+			
+			if(true){
+				auto num = 1u;
+				while(i+1 < imax && al.type == affect_like[i+1].type && equal_vec(al.list,affect_like[i+1].list)){
+					num++;
+					i++;
+				};  
+				if(num > 1) ss << "*" << num;
+			}
 			ss << endl;
 		}
 		if(imax < affect_like.size()) ss << "...+ more" << endl;
@@ -795,7 +812,7 @@ string Proposal::print_info() const
 void Proposal::MH(State &state)
 {	
 	auto pl = false;
-	
+
 	if(pl) state.check("mh before");
 	
 	auto &param_val = state.param_val;
@@ -819,7 +836,7 @@ void Proposal::MH(State &state)
 	auto like_ch = state.update_param(affect_like);
 	
 	auto al = calculate_al(like_ch,ps_fac);
-	
+
 	if(pl) print_like(like_ch);
 
 	if(pl) cout << al << "al" << endl;
@@ -837,6 +854,424 @@ void Proposal::MH(State &state)
 	}
 	
 	if(pl) state.check("mh after");
+}
+
+
+/// Sets a probability distribution for shape parameter
+double Proposal::shape_probability(double shape, double shape_m_one_sum, double shape_sum, double num_trans) const 
+{
+	return (shape-1)*shape_m_one_sum + shape*shape_sum + shape*log(shape)*num_trans - lgamma(shape)*num_trans;
+}
+ 
+ 
+/// Sets the probability distribution for variance parameter
+double Proposal::var_probability(double va, double logx_sum, double logx_sq_sum, double num_trans) const 
+{
+	return -0.5*num_trans*log(va) - 0.5*(logx_sq_sum +0.5*logx_sum*va + 0.25*num_trans*va*va)/va;
+}
+
+
+/// Sets the probability distribution for weibull distribution for scale parameter
+double Proposal::wei_sca_probability(double va, double pow_sum, double shape, double num_trans) const 
+{
+	return -num_trans*shape*log(va) - pow_sum/pow(va,shape);
+}
+
+	
+/// Performs a direct sampling of a model parameter
+void Proposal::direct_sample(State &state)
+{	
+	auto pl = false;
+	if(pl) state.check("direct sample before");
+	
+	if(param_list.size() != 1) emsg("Should be only one parameter");
+
+	auto th = param_list[0];
+	
+	const auto &dsi = model.direct_sample[model.param_vec[th].direct_sample_ref];
+
+	auto T = model.details.T;
+	auto dt = model.details.dt;
+	
+	auto type = dsi.type;
+
+	const auto &sp = model.species[dsi.p];
+	const auto &ssp = state.species[dsi.p];
+	
+	auto value = state.param_val.value[th];
+	
+	const auto &precalc = state.param_val.precalc;
+	
+	double shape = UNSET, second_param = UNSET, var = UNSET;
+	
+	auto spe = dsi.second_param_eqn;
+
+	if(spe != UNSET){
+		second_param = model.eqn[spe].calculate_param(precalc);
+		
+		switch(type){
+		case GAMMA_MEAN_DS: case GAMMA_CV_DS: 
+			shape = 1.0/(second_param*second_param);
+			break;
+		
+		case ERLANG_MEAN_DS: case WEIBULL_SCALE_DS:
+			shape = second_param;
+			break;
+	
+		case LOG_NORMAL_MEAN_DS: case LOG_NORMAL_CV_DS:
+			var = log(1+second_param*second_param);
+			break;
+			
+		default: break;
+		}
+	}
+		
+	auto num_trans = 0.0;                           // Total number of transitions
+	
+	auto val_sum = 0.0;                             // Used for Markov equations
+	auto cx_sum = 0.0;                              // Used for gamma mean
+	auto shape_m_one_sum = 0.0, shape_sum = 0.0;    // Used for gamma cv
+	auto logdtdiv_sum = 0.0;                        // Used for lognormal mean
+	auto logx_sum = 0.0, logx_sq_sum = 0.0;         // Used for lognormal cv
+	auto pow_sum = 0.0;                             // Used for Weibull distribution
+     
+	for(auto m : dsi.list){
+		switch(type){
+		case MARKOV_RATE_DS:
+			{
+				auto &me_vari = ssp.markov_eqn_vari[m];
+
+				auto &mvdiv = me_vari.div;
+				auto &val_t = me_vari.value_t;
+				for(auto ti = 0u; ti < mvdiv.size(); ti++){	
+					auto &div = mvdiv[ti];
+					
+					auto val = val_t[ti];
+					if(val < 0) val = 0;
+					
+					val_sum += val*div.indfac_int;
+					num_trans += div.ind_trans.size();
+				}
+			}
+			break;
+		
+		case MARKOV_POP_RATE_DS:
+			{
+				auto tr = m;
+				const auto &tn = ssp.trans_num[tr];
+				const auto &tnm = ssp.tnum_mean_st[tr];
+		
+				for(auto ti = 0u; ti < T; ti++){
+					auto i = tn[ti];
+					if(i < 0){ nfa++; return;}
+					val_sum += tnm[ti];
+					num_trans += i;
+				}
+			}
+			break;
+			
+		default:
+			{		
+				const auto &nmt = sp.nm_trans[m];
+			
+				const auto &eq = model.eqn[nmt.dist_param_eq_ref[0]];
+
+				NmUpdate update = UPDATE_NO_TIME;
+				if(eq.time_vari == true) update = UPDATE_TIME;
+				if(eq.ind_eff == true) update = UPDATE_IND;
+			
+				double first_param = UNSET; 
+				if(update == UPDATE_NO_TIME) first_param = eq.calculate_param(precalc);
+				
+				auto &nm_ref = ssp.nm_trans_ev_ref[m];
+				
+				for(auto ti = 0u; ti < T; ti++){	
+					auto &nmt_er = nm_ref[ti];
+				
+					if(nmt_er.size() > 0){	
+						const auto &popcomb = state.popcomb_t[ti];
+							
+						if(update == UPDATE_TIME) first_param = eq.calculate(ti,popcomb,precalc);
+					
+						for(auto &nmti : nmt_er){
+							auto &ind = ssp.individual[nmti.i];
+
+							if(update == UPDATE_IND) first_param = eq.calculate_indfac(ind,ti,popcomb,precalc);
+						
+							auto &ev = ind.ev;
+						
+							auto e_end = nmti.e_end;
+						
+							auto &ev_end = ev[e_end];
+							auto e_begin = ev_end.e_origin;
+							if(e_begin == UNSET) emsg("Should not be unset");
+						
+							auto t_trans = ev_end.tdiv;
+							auto t_from = ev[e_begin].tdiv;
+						
+							auto dtdiv = t_trans - t_from;
+							if(dtdiv <= 0) emsg("zero time4");
+
+							num_trans++;
+							
+							switch(type){	
+							case EXP_RATE_NM_DS:
+								{
+									auto c = dt*first_param/value;
+									cx_sum += c*dtdiv;
+								}
+								break;
+							
+							case EXP_MEAN_NM_DS:
+								{
+									auto c = dt*value/first_param;
+									cx_sum += c*dtdiv;
+								}
+								break;
+								
+							case GAMMA_MEAN_DS: case ERLANG_MEAN_DS:
+								{
+									auto c = value*dt*shape/first_param;
+									cx_sum += c*dtdiv;
+									shape_sum += shape;
+								}
+								break;
+							
+							case GAMMA_CV_DS:
+								{
+									auto mean = first_param/dt;
+									shape_m_one_sum += log(dtdiv);
+									shape_sum += -dtdiv/mean-log(mean);
+								}
+								break;
+							
+							case LOG_NORMAL_MEAN_DS:
+								{
+									logdtdiv_sum += log(dtdiv*dt*value/first_param);
+								}
+								break;
+								
+							case LOG_NORMAL_CV_DS:
+								{
+									auto d = log(dtdiv*dt/first_param);
+									logx_sum += d;
+									logx_sq_sum += d*d;
+								}
+								break;
+
+							case WEIBULL_SCALE_DS:
+								{
+									pow_sum += pow(dtdiv*dt*value/first_param,shape);
+								}
+								break;
+							
+							default: emsg("prob DS"); break;
+							}	
+						}
+					}
+				}
+			}
+		}
+		break;
+	}
+
+	ntr++; 
+
+	string warn;
+	auto probif = 0.0, probfi = 0.0;
+	double value_new = UNSET;
+
+	if(num_trans == 0){ nfa++; return;}
+	
+	switch(type){
+	case MARKOV_RATE_DS: case MARKOV_POP_RATE_DS:
+		{
+			auto alpha = num_trans+1;
+		
+			auto beta = val_sum/value;
+			auto mean = alpha/beta;
+				
+			auto cv = 1/sqrt(alpha);
+			//cout << alpha << " " << beta << " " << mean << " " << cv << " alp beta\n";
+		
+			probfi = gamma_probability(value,mean,cv);
+			value_new = gamma_sample(mean,cv,warn);
+			probif = gamma_probability(value_new,mean,cv);
+		}
+		break;	
+		
+	case EXP_RATE_NM_DS:
+		{
+			auto alpha = num_trans+1;
+			if(alpha < 1){ nfa++; return;}
+			auto beta = cx_sum;
+	
+			auto cv = 1.0/sqrt(alpha);
+			auto mean = alpha/beta;
+			
+			probfi = gamma_probability(value,mean,cv);
+			value_new = gamma_sample(mean,cv,warn);
+			probif = gamma_probability(value_new,mean,cv);
+		}
+		break;		
+		
+	case EXP_MEAN_NM_DS:
+		{
+			auto alpha = num_trans-1;
+			if(alpha < 2){ nfa++; return;}
+	
+			probfi = inv_gamma_probability(value,alpha,cx_sum);
+			value_new = inv_gamma_sample(alpha,cx_sum);
+			probif = inv_gamma_probability(value_new,alpha,cx_sum);
+		}
+		break;		
+						
+	case GAMMA_MEAN_DS:	case ERLANG_MEAN_DS:
+		{
+			auto alpha = shape_sum-1;
+			if(alpha < 2){ nfa++; return;}
+	
+			probfi = inv_gamma_probability(value,alpha,cx_sum);
+			value_new = inv_gamma_sample(alpha,cx_sum);
+			probif = inv_gamma_probability(value_new,alpha,cx_sum);
+		}
+		break;
+	
+	case GAMMA_CV_DS:	 // Uses MCMC to explore distribution
+		{
+			auto sh = shape;
+			auto L = shape_probability(sh,shape_m_one_sum,shape_sum,num_trans);
+	
+			for(auto loop = 0u; loop < DIRECT_LOOP; loop++){
+				auto sh_p = sh + normal_sample(0,si,warn);
+				if(sh_p > 0){
+					auto L_p = shape_probability(sh_p,shape_m_one_sum,shape_sum,num_trans);
+					auto dL = L_p-L;
+					auto al = exp(dL);
+					if(ran() < al){
+						if(dL < 0) probif += dL; else probfi += -dL;
+						L = L_p;
+						sh = sh_p;
+						update_si(ACCEPT);
+					}
+					else{
+						update_si(REJECT);
+					}
+				}
+			}
+			
+			auto second_param_new = 1.0/sqrt(sh);
+			value_new = value*second_param_new/second_param;
+		}
+		break;
+	
+	case LOG_NORMAL_MEAN_DS:
+		{		
+			auto var_samp = var/num_trans;
+			
+			auto cv_samp = sqrt(exp(var_samp)-1);
+			if(cv_samp < CV_MIN){ nfa++; return;}
+			
+			auto mean_samp = exp((logdtdiv_sum/num_trans) + var/2 + var_samp/2);
+			
+			probfi = lognormal_probability(value,mean_samp,cv_samp);
+			value_new = lognormal_sample(mean_samp,cv_samp,warn);
+			probif = lognormal_probability(value_new,mean_samp,cv_samp);
+		}
+		break;
+	
+	case LOG_NORMAL_CV_DS:
+		{
+			auto va = var;
+			
+			auto L = var_probability(va,logx_sum,logx_sq_sum,num_trans);
+	
+			for(auto loop = 0u; loop < DIRECT_LOOP; loop++){
+				auto va_p = va + normal_sample(0,si,warn);
+				if(va_p > 0){
+					auto L_p = var_probability(va_p,logx_sum,logx_sq_sum,num_trans);
+					auto dL = L_p-L;
+					auto al = exp(dL);
+					if(ran() < al){
+						if(dL < 0) probif += dL; else probfi += -dL;
+						L = L_p;
+						va = va_p;
+						update_si(ACCEPT);
+					}
+					else{
+						update_si(REJECT);
+					}
+				}
+			}
+			
+			auto second_param_new = sqrt(exp(va)-1);
+			
+			value_new = value*second_param_new/second_param;
+		}
+		break;
+		
+	case WEIBULL_SCALE_DS:
+		{
+			auto va = value;
+		
+			auto L = wei_sca_probability(va,pow_sum,shape,num_trans);
+	
+			for(auto loop = 0u; loop < DIRECT_LOOP; loop++){
+				auto va_p = va + normal_sample(0,si,warn);
+				if(va_p > 0){
+					auto L_p = wei_sca_probability(va_p,pow_sum,shape,num_trans);
+					auto dL = L_p-L;
+					auto al = exp(dL);
+					if(ran() < al){
+						if(dL < 0) probif += dL; else probfi += -dL;
+						L = L_p;
+						va = va_p;
+						update_si(ACCEPT);
+					}
+					else{
+						update_si(REJECT);
+					}
+				}
+			}
+			
+			value_new = va;
+		}
+		break;
+		
+	default: emsg("res prob"); break;
+	}
+	
+	auto &param_val = state.param_val;
+
+	param_direct_update(value_new,param_val,state);
+	
+	if(pl){     
+		cout << endl << endl;
+		for(auto i : param_val.value_ch){
+			cout << model.param_vec_name(i) << " " << param_val.value_old[i] << " -> " << param_val.value[i] << endl;
+		}
+		cout << "val" << endl;
+	}
+	
+	auto like_ch = state.update_param(affect_like);
+	
+	auto al = calculate_al(like_ch,probfi-probif);
+
+	if(pl) print_like(like_ch);
+
+	if(pl) cout << al << "al" << endl;
+	
+	if(ran() < al){ 
+		if(pl) cout << "accept" << endl;
+		nac++;
+		state.accept(like_ch);
+	}
+	else{ 
+		if(pl) cout << "reject" << endl;
+		state.restore(affect_like);
+	}
+	
+	if(pl) state.check("direct sample after");
 }
 
 
@@ -1079,8 +1514,6 @@ void Proposal::mbp(State &state)
 /// Performs a Metropolis-Hastings proposal update for an individual event time
 void Proposal::MH_event(State &state)
 {
-	//if(skip_proposal(0.5)) return;
-
 	auto pl = false;
 
 	auto &sp = model.species[p_prop];
@@ -1107,22 +1540,8 @@ void Proposal::MH_event(State &state)
 						if(!(sp.period_exist && ev.c_after != UNSET && sp.comp_period[ev.c_after][ev.cl])){							
 							auto t = ev.tdiv;
 					
-							auto tmin = t_start; 
-							if(ev.c_after == UNSET) tmin = event[e-1].tdiv;
-							else{
-								auto e_before = get_event_before(e,event);
-								if(e_before != UNSET) tmin = event[e_before].tdiv;
-							}
-							
-							auto tmax = t_end;
-							if(e == 0){
-								if(event.size() > 1) tmax = event[1].tdiv;
-								if(sp.tra_gl[ ev.tr_gl].variety != SOURCE_TRANS) emsg("Should be source trans");
-							}
-							else{	
-								auto e_after = get_event_after(e,event);
-								if(e_after != UNSET) tmax = event[e_after].tdiv;
-							}
+							auto tmin = t_start, tmax = t_end;
+							get_tminmax(tmin,tmax,e,event,sp);
 							
 							auto tr_gl = ev.tr_gl;
 							auto &samp = ind_sampler[tr_gl];
@@ -1183,6 +1602,128 @@ void Proposal::MH_event(State &state)
 									
 									if(pl) state.check("ind prop event");
 									if(pl) state.check_pop_t("Pnum");
+								}
+							}
+						}
+						break;
+						
+					default: break;
+					}
+				}
+			}
+		}
+	}
+	
+	if(pl) cout << " done" << endl;
+}
+
+
+/// Performs a resampling of event time
+void Proposal::MH_resample_event(State &state)
+{
+	auto pl = false;
+	
+	auto &sp = model.species[p_prop];
+	auto &ssp = state.species[p_prop];
+	
+	auto trans_norm_dist = ssp.get_trans_norm_dist();
+	
+	double t_start = 0, t_end = model.details.T;
+
+	for(auto i = 0u; i < ssp.individual.size(); i++){	
+		if(i >= sp.nindividual_obs || sp.individual[i].move_needed){
+			auto &ind = ssp.individual[i];
+		
+			auto loop_max = ind.ev.size();
+		
+			for(auto loop = 0u; loop < loop_max; loop++){
+				auto &event = ind.ev;
+			
+				auto e = (unsigned int)(ran()*event.size());
+				if(e == event.size()) emsg("event not in range");
+				auto &ev = event[e];
+				
+				if(ev.observed == false){
+					switch(ev.type){
+					case NM_TRANS_EV: case M_TRANS_EV:
+						if(!(sp.period_exist && ev.c_after != UNSET && sp.comp_period[ev.c_after][ev.cl])){							
+							auto t = ev.tdiv;
+					
+							auto tmin = t_start, tmax = t_end;
+							get_tminmax(tmin,tmax,e,event,sp);
+	
+							auto trg = ev.tr_gl;					
+							
+							unsigned int trg_af;
+							{
+								auto e_after = get_event_after(e,event);
+								if(e_after == UNSET) trg_af = UNSET;
+								else trg_af = event[e_after].tr_gl;
+							}
+							
+							auto tnd = ssp.event_trans_norm_dist(trg,trg_af,tmin,tmax,ind,trans_norm_dist);
+										
+							auto &samp = ind_sampler[trg];
+							
+							samp.ntr++;
+							if(!tnd.on){
+								samp.nfa++;
+							}
+							else{
+								string warn;
+								
+								auto t_new = ssp.sample_trans_norm_dist(tnd,tmin,tmax,warn);
+								
+								auto probif = ssp.prob_trans_norm_dist(t_new,tnd,tmin,tmax);
+						
+								if(t_new <= tmin || t_new >= tmax){
+									samp.nfa++;
+								}
+								else{
+									auto ev_new = ind.ev;
+										
+									auto tr_gl_new = ssp.move_event(ev_new,e,t_new);
+			
+									if(pl){
+										cout << endl << endl;
+										cout << t << " -> " << t_new << " time change" << endl;
+										cout << ind.name << endl;
+										cout << "event old:" << endl; ssp.print_event(ind.ev);
+										cout << "event new:" << endl; ssp.print_event(ev_new);
+									}
+								
+									auto uii = state.update_ind(p_prop,i,ev_new,UP_SINGLE);
+									
+									if(!uii.success){
+										samp.nfa++;
+									}
+									else{
+										double probfi;
+										if(tr_gl_new == UNSET){
+											probfi = ssp.prob_trans_norm_dist(t,tnd,tmin,tmax);
+										}
+										else{
+											auto tnd_new = ssp.event_trans_norm_dist(tr_gl_new,trg_af,tmin,tmax,ind,trans_norm_dist);
+											probfi = ssp.prob_trans_norm_dist(t,tnd_new,tmin,tmax);
+										}
+										
+										auto al = calculate_al(uii.like_ch,uii.dprob+probfi-probif);
+								
+										if(pl) cout << i << " " <<  al << " " << e << " al" << endl;
+									
+										if(ran() < al){
+											if(pl) cout << " accept" << endl;
+											samp.nac++;
+											state.accept_update_ind(uii);
+										}
+										else{ 
+											if(pl) cout << "reject" << endl;
+											state.restore_back();
+										}
+										
+										if(pl) state.check("ind prop event");
+										if(pl) state.check_pop_t("Pnum");
+									}
 								}
 							}
 						}
@@ -2857,6 +3398,20 @@ double Proposal::calculate_al(const Like &like_ch, double dprob) const
 }
 
 
+/// Gets information about direct sampling
+string Proposal::proposal_warning() const
+{
+	if(type == DIRECT_SAMPLE_PROP){
+		stringstream ss;
+		
+		ss << model.param_vec_name(param_list[0]) << ": " << print_ac(nac,ntr);
+		return ss.str();
+	}
+	
+	return "";
+}
+
+
 /// Provides diagnostic information about the proposals
 string Proposal::diagnostics(double total_time) const
 {
@@ -3017,11 +3572,17 @@ string Proposal::diagnostics(double total_time) const
 		break;
 		
 		
-	case PARAM_PROP: case LOG_PARAM_PROP: 
+	case PARAM_PROP: case DIRECT_SAMPLE_PROP:
+	case LOG_PARAM_PROP: 
 	case DET_PARAM_PROP: case DET_LOG_PARAM_PROP:
 		{
-			if(type == LOG_PARAM_PROP || type == DET_LOG_PARAM_PROP) ss << "Log-parameter proposal: ";
-			else ss << "Parameter proposal: ";
+			switch(type){
+			case PARAM_PROP: case DET_PARAM_PROP: ss << "Parameter proposal: "; break;
+			case DIRECT_SAMPLE_PROP: ss << "Direct parameter proposal: "; break;
+			case LOG_PARAM_PROP: case DET_LOG_PARAM_PROP: ss << "Log-parameter proposal: "; break;
+			default: emsg("Not here"); break;
+			}
+			
 			for(auto i = 0u; i < param_list.size(); i++){
 				auto th = param_list[i];
 				if(i != 0) ss << ", ";
@@ -3030,7 +3591,8 @@ string Proposal::diagnostics(double total_time) const
 			ss << endl;
 			if(ntr == 0) ss << "No proposals";
 			else{
-				ss << print_ac(nac,ntr) << " Size:" << si;
+				ss << print_ac(nac,ntr);
+				if(type != DIRECT_SAMPLE_PROP) ss << " Size:" << si;
 			}
 			ss << endl;
 		}
@@ -3089,8 +3651,7 @@ string Proposal::diagnostics(double total_time) const
 	
 	case MBP_BERNOULLI_PROP:
 		{
-			if(type == MBP_PROP) ss << "Type I MBP parameter proposal: ";
-			else ss << "Type I LOG-MBP parameter proposal: ";
+			if(type == MBP_PROP) ss << "MBP bernoulli proposal: ";
 			ss << model.param_vec_name(param_list[0]) << endl;
 			if(ntr == 0) ss << "No proposals";
 			else ss << print_ac(nac,ntr);
@@ -3175,13 +3736,18 @@ string Proposal::diagnostics(double total_time) const
 			ss << "Proposal for init_cond fractions: "  << sp.name << endl;
 		}
 		break;
-	
-	case IND_EVENT_TIME_PROP: case IND_MULTI_EVENT_PROP:
+		
+	case IND_EVENT_TIME_PROP: case IND_MULTI_EVENT_PROP: case IND_EVENT_RESAMPLE_PROP: 
 		{
 			const auto &sp = model.species[p_prop];
 			
-			if(type == IND_EVENT_TIME_PROP) ss << "Individual event proposals ";
-			else ss << "Individual multi-event proposals ";
+			switch(type){
+			case IND_EVENT_TIME_PROP: ss << "Individual event proposals "; break;
+			case IND_MULTI_EVENT_PROP: ss << "Individual multi-event proposals "; break;
+			case IND_EVENT_RESAMPLE_PROP: ss << "Individual event resample proposals "; break;
+			default: emsg("Not"); break;
+			}
+			
 			ss << rg_obs << endl;
 			
 			vector < vector < vector <double> > > ac_list,  fa_list, si_list;
@@ -3216,7 +3782,7 @@ string Proposal::diagnostics(double total_time) const
 							ss << replace_arrow(tra.name) << "   ";
 							ss << print_range("Acceptance",ac_list[cl][tr],false);
 							ss << print_range("Fail",fa_list[cl][tr],false);
-							ss << print_range("Size",si_list[cl][tr],true);
+							if(type != IND_EVENT_RESAMPLE_PROP) ss << print_range("Size",si_list[cl][tr],true);
 							ss << endl;
 						}
 					}
@@ -3979,6 +4545,7 @@ void Proposal::update(State &state)
 	case TRANS_TREE_MUT_LOCAL_PROP: state.trans_tree_mut_local_proposal(burn_info,gen_mut_info); break;
 	
 	case PARAM_PROP: MH(state); break;                                  // Parameter proposals
+	case DIRECT_SAMPLE_PROP: direct_sample(state); break;      
 	case LOG_PARAM_PROP: MH(state); break;            
 	case BERNOULLI_PROP: MH(state); break;
 	case DET_PARAM_PROP: param_det(state); break;
@@ -3986,6 +4553,7 @@ void Proposal::update(State &state)
 	case DET_BERNOULLI_PROP: param_det(state); break;
 	
 	case IND_EVENT_TIME_PROP: MH_event(state); break;                   // Event proposals
+	case IND_EVENT_RESAMPLE_PROP: MH_resample_event(state); break;         
 	case IND_MULTI_EVENT_PROP: MH_multi_event(state);	break;
 	case IND_EVENT_ALL_PROP: MH_event_all(state);	break;
 	case IND_LOCAL_PROP: MH_ind_local(state); break;
@@ -4047,7 +4615,8 @@ void Proposal::update(State &state)
 bool Proposal::is_param_prop() const 
 {
 	switch(type){
-	case PARAM_PROP: case LOG_PARAM_PROP: case BERNOULLI_PROP: 
+	case PARAM_PROP: case DIRECT_SAMPLE_PROP:
+	case LOG_PARAM_PROP: case BERNOULLI_PROP: 
 	case DET_PARAM_PROP: case DET_LOG_PARAM_PROP: case DET_BERNOULLI_PROP: 
 	case MBP_PROP: case LOG_MBP_PROP: case MBP_BERNOULLI_PROP:
 		return true;

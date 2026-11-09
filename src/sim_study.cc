@@ -1,4 +1,4 @@
-/// Routines related to validation of BICI (tornado plots and parameter scans)
+/// Routines related to simuation studies within BICI (tornado plots and parameter scans)
 
 #include <string>
 #include <sstream>
@@ -9,7 +9,7 @@
  
 using namespace std;
 
-#include "validation.hh"
+#include "sim_study.hh"
 #include "simulate.hh"
 #include "data_sim.hh"
 #include "utils.hh"
@@ -18,13 +18,13 @@ using namespace std;
 #include <filesystem>
 #endif
 
-Validation::Validation()
+SimStudy::SimStudy()
 {
 }
 
 
 /// Loads up a specification file
-SpecInfo Validation::load_spec_info(SpecInfoType type, string spec_file)
+SpecInfo SimStudy::load_spec_info(SpecInfoType type, string spec_file)
 {
 	ifstream fin(spec_file);
 	if(!fin) alert_input("File '"+spec_file+"' could not be loaded");
@@ -139,6 +139,13 @@ SpecInfo Validation::load_spec_info(SpecInfoType type, string spec_file)
 						si.extinct_info = load_extinction(value);
 					}
 					
+					if(ta == "suffix"){
+						done = true;
+						si.suffix = value;
+						
+						check_suffix(value);
+					}
+					
 					if(!done){
 						run_error(wa+"the value '"+spl2[0]+"' is not understood.");
 					}
@@ -178,7 +185,7 @@ SpecInfo Validation::load_spec_info(SpecInfoType type, string spec_file)
 
 
 /// Deletes any exisiting files or observation parameters
-void Validation::delete_files(const Model &model, Output &output, string tor_dir, string run_dir, string op_dir, string spec_file)
+void SimStudy::delete_files(const Model &model, Output &output, string tor_dir, string run_dir, string op_dir, string spec_file)
 {
 	// Removes any observation model parameters
 	for(const auto &par : model.param){
@@ -217,7 +224,7 @@ void Validation::delete_files(const Model &model, Output &output, string tor_dir
 
 		
 /// Sets up a tornado run
-void Validation::tornado_setup(string spec_file, ExtFactor ext_factor, string file) 
+void SimStudy::tornado_setup(string spec_file, ExtFactor ext_factor, string file) 
 {
 	auto nc = num_core();
 	if(nc != 1) run_error("Setup requires only one core");
@@ -226,22 +233,24 @@ void Validation::tornado_setup(string spec_file, ExtFactor ext_factor, string fi
 	
 	auto name = file.substr(0,file.length()-5);
 	
-	auto tor_dir = name+"_tornado/";
+	auto si = load_spec_info(TORNADO_PLOT,spec_file);
+	
+	auto na = name+"_tornado";
+	if(si.suffix != "") na += "_"+si.suffix;
+
+	auto tor_dir = na+"/";
 	auto run_dir = tor_dir+"run/";
 	auto op_dir = tor_dir+"op/";
 	
 	auto ncore_inf = 1u;
 	
-	auto si = load_spec_info(TORNADO_PLOT,spec_file);
-		
-	auto valid_run = get_valid_run(si.n,run_dir,si.data_sim);
+	auto sim_study_run = get_sim_study_run(si.n,run_dir,si.data_sim);
 
 	{                                        // Removes data and copies into 
 		Model model(INF,ext_factor,true); 
 		Mpi mpi(UNSET,model);   
 		Output output(model,mpi);  
-	
-		Input input(model,file,UNSET,mpi);     // Imports information from input into model
+		Input input(model,file,UNSET,mpi,true);   // Imports information from input into model
 
 		if(input.datadir != "") alert_input("Tornado can currently only be run on BICI-script with embedded files (i.e. no separate data directory).");
 	
@@ -253,41 +262,41 @@ void Validation::tornado_setup(string spec_file, ExtFactor ext_factor, string fi
 			
 		delete_files(model,output,tor_dir,run_dir,op_dir,spec_file);
 		
-		for(auto r = 0u; r < valid_run.size(); r++){
-			output.copy(valid_run[r].file);
+		for(auto r = 0u; r < sim_study_run.size(); r++){
+			output.copy(sim_study_run[r].file);
 		}
 	}
-	
-	run_sim_data(name,op_dir,si.para,valid_run,ncore_inf,ext_factor,file,"tornado-res",spec_file,si.extinct_info);
+
+	run_sim_data(name,op_dir,si.para,sim_study_run,ncore_inf,ext_factor,file,"tornado-res",spec_file,si.extinct_info,si.suffix);
 }
 
 
 /// Gets a list of files for replicates
-vector <ValidRun> Validation::get_valid_run(unsigned int n, string run_dir, const vector <string> &data_sim_lines) const
+vector <SimStudyRun> SimStudy::get_sim_study_run(unsigned int n, string run_dir, const vector <string> &data_sim_lines) const
 {
-	vector <ValidRun> valid_run;
+	vector <SimStudyRun> sim_study_run;
 	for(auto r = 0u; r < n; r++){
-		ValidRun vr; 
+		SimStudyRun vr; 
 		vr.file = run_dir+"Run_"+tstr(r+1)+".bici";
 		vr.data_sim_lines = data_sim_lines;
-		valid_run.push_back(vr);
+		sim_study_run.push_back(vr);
 	}
 	
-	return valid_run;
+	return sim_study_run;
 }
 
 	
 /// Runs simulations and generates data
-void Validation::run_sim_data(string name, string op_dir, bool para_run, const vector <ValidRun> &valid_run, unsigned int ncore_inf, ExtFactor ext_factor, string file, string com, string spec_file, const ExtinctInfo &extinct_info) const
+void SimStudy::run_sim_data(string name, string op_dir, bool para_run, const vector <SimStudyRun> &sim_study_run, unsigned int ncore_inf, ExtFactor ext_factor, string file, string com, string spec_file, const ExtinctInfo &extinct_info, string suffix) const
 {
 	percentage_start(RUN_PER);
-	for(auto r = 0u; r < valid_run.size(); r++){  
-		percentage(r,valid_run.size());
+	for(auto r = 0u; r < sim_study_run.size(); r++){  
+		percentage(r,sim_study_run.size());
 		
-		const auto &vr = valid_run[r]; 
+		const auto &vr = sim_study_run[r]; 
 		
 		auto fi = vr.file;
-		
+	
 		{   // Simulates state
 			Model model(SIM,ext_factor,true); 
 			Mpi mpi(UNSET,model);   
@@ -314,12 +323,15 @@ void Validation::run_sim_data(string name, string op_dir, bool para_run, const v
 			Output output(model,mpi,true);    
 			Input input(model,fi,r,mpi,true);  
 			output.init(input);
-			
+		
 			DataSim data_sim(model,output,true);
 			bool replace_data = false;
 			for(auto &ds : vr.data_sim_lines){
 				data_sim.run(ds,1,replace_data);
 			}
+		
+			data_sim.add_param_val_prior();
+		
 			output.end(fi,UNSET);
 		}
 	}
@@ -327,7 +339,9 @@ void Validation::run_sim_data(string name, string op_dir, bool para_run, const v
 	
 	auto spl = split(name,'/');
 	
-	auto scr = spl[spl.size()-1]+"_script";             // Output the script for running inference
+	auto scr = spl[spl.size()-1];
+	if(suffix != "") scr += "_"+suffix;
+	scr += "_script";             // Output the script for running inference
 	scr += ".sh";
 	
 	string code = "./bici-para";
@@ -338,8 +352,8 @@ void Validation::run_sim_data(string name, string op_dir, bool para_run, const v
 	ofstream fout(scr);		
 	check_open(fout,scr);
 	
-	for(auto r = 0u; r < valid_run.size(); r++){
-		auto fi = valid_run[r].file; 
+	for(auto r = 0u; r < sim_study_run.size(); r++){
+		auto fi = sim_study_run[r].file; 
 		
 		fout << "echo ''" << endl;
 		fout << "echo ''" << endl;
@@ -347,16 +361,20 @@ void Validation::run_sim_data(string name, string op_dir, bool para_run, const v
 		if(para_run) fout << "nohup ";
 		if(ncore_inf > 1) fout << "mpirun -n " << ncore_inf << " "; 
 
-		fout << code << " " << fi << " -seed=" << r << " inf";
+		fout << code << " \"" << fi << "\" -seed=" << r << " inf";
 		if(para_run) fout << " > " << op_dir << "inf_" << r << ".txt 2>&1&";
 		fout << endl << endl;
 	}
 	
 	fout << "echo ''" << endl;
+
+	if(para_run){
+		fout << "echo \"WHEN INFERENCE COMPLETE: " << code << " '" << file << "' " << com << " '" << spec_file << "'" << endl;
+	}		
+	else{
+		fout << code << " '" << file << "' " << com << " '" << spec_file << "'" << endl;
+	}
 	
-	if(para_run) fout << "echo \"WHEN INFERENCE COMPLETE: " << code << " " << file << " " << com << " " << spec_file << "\"" << endl; 
-	else fout << "echo \"COMBINE RESULTS: " << code << " " << file << " " << com << " " << spec_file << "\"" << endl; 
-		
 	cout << endl;
 
 #ifdef WINDOWS
@@ -374,7 +392,7 @@ bool Stat_ord (const Stat &st1, const Stat &st2)
 
 
 /// Makes sure each table has the same row (otherwise missing data could cause different sizes) 
-vector <Table> Validation::consistent_row(const vector <Table> &list) const
+vector <Table> SimStudy::consistent_row(const vector <Table> &list) const
 {
 	vector <string> row_sel;
 	
@@ -415,15 +433,245 @@ vector <Table> Validation::consistent_row(const vector <Table> &list) const
 
 
 /// Accounts for unset value
-string Validation::us(double val) const
+string SimStudy::us(double val) const
 {
 	if(val == UNSET) return "NA";
 	return tstr(val);
 }	
 	
+/// Adds a line to a graph
+void Graph::add_point(string file, unsigned int xcol, unsigned int ycol, unsigned int lw, PointType point_type, string col, string key)
+{
+	GraphElement ge;
+	ge.type = POINT_GT;
+	ge.file = file;
+	ge.xcol = xcol;
+	ge.ycol = ycol;
+	ge.lw = lw;
+	ge.line_type = SOLID_LINE;
+	ge.point_type = point_type;
+	ge.col = col;
+	ge.key = key;
+	
+	auto tab = load_table_simp(file);
+	for(auto r = 0u; r < tab.nrow; r++){
+		GraphPos gp;
+		gp.x = number(tab.ele[r][xcol-1]);
+		gp.y = number(tab.ele[r][ycol-1]);
+		gp.min = UNSET;
+		gp.max = UNSET;
+		ge.pos.push_back(gp);
+	}
+	
+	ele.push_back(ge);
+}
 
+/// Adds a line to a graph
+void Graph::add_line(string file, unsigned int xcol, unsigned int ycol, unsigned int lw, LineType line_type,string col, string key)
+{
+	GraphElement ge;
+	ge.type = LINE_GT;
+	ge.file = file;
+	ge.xcol = xcol;
+	ge.ycol = ycol;
+	ge.lw = lw;
+	ge.line_type = line_type;
+	ge.point_type = CROSS_PT; 
+	ge.col = col;
+	ge.key = key;
+	
+	auto tab = load_table_simp(file);
+	for(auto r = 0u; r < tab.nrow; r++){
+		GraphPos gp;
+		gp.x = number(tab.ele[r][xcol-1]);
+		gp.y = number(tab.ele[r][ycol-1]);
+		gp.min = UNSET;
+		gp.max = UNSET;
+		ge.pos.push_back(gp);
+	}
+	
+	ele.push_back(ge);
+}
+
+
+/// Adds x errorbar to a graph
+void Graph::add_xerror(string file, unsigned int xcol, unsigned int ycol, unsigned int mincol, unsigned int maxcol, unsigned int lw, LineType line_type, string col, string key)
+{
+	GraphElement ge;
+	ge.type = XERROR_GT;
+	ge.file = file;
+	ge.xcol = xcol;
+	ge.ycol = ycol;
+	ge.mincol = mincol;
+	ge.maxcol = maxcol;
+	ge.lw = lw;
+	ge.line_type = line_type;
+	ge.point_type = CROSS_PT;
+	ge.col = col;
+	ge.key = key;
+	
+	auto tab = load_table_simp(file);
+	for(auto r = 0u; r < tab.nrow; r++){
+		GraphPos gp;
+		gp.x = number(tab.ele[r][xcol-1]);
+		gp.y = number(tab.ele[r][ycol-1]);
+		gp.min = number(tab.ele[r][mincol-1]);
+		gp.max = number(tab.ele[r][maxcol-1]);
+		ge.pos.push_back(gp);
+	}
+
+	ele.push_back(ge);
+}
+
+
+/// Adds y errorbar to a graph
+void Graph::add_yerror(string file, unsigned int xcol, unsigned int ycol, unsigned int mincol, unsigned int maxcol, unsigned int lw, LineType line_type, string col, string key)
+{
+	GraphElement ge;
+	ge.type = YERROR_GT;
+	ge.file = file;
+	ge.xcol = xcol;
+	ge.ycol = ycol;
+	ge.mincol = mincol;
+	ge.maxcol = maxcol;
+	ge.lw = lw;
+	ge.line_type = line_type;
+	ge.point_type = CROSS_PT;
+	ge.col = col;
+	ge.key = key;
+	
+	auto tab = load_table_simp(file);
+	for(auto r = 0u; r < tab.nrow; r++){
+		GraphPos gp;
+		gp.x = number(tab.ele[r][xcol-1]);
+		gp.y = number(tab.ele[r][ycol-1]);
+		gp.min = number(tab.ele[r][mincol-1]);
+		gp.max = number(tab.ele[r][maxcol-1]);
+		ge.pos.push_back(gp);
+	}
+
+	ele.push_back(ge);
+}
+
+
+/// Converts from number to a string
+string SimStudy::num_str(double val) const 
+{
+	if(val == UNSET) return "";
+	return tstr(val);
+}
+
+/// Creates file which can be loaded by BICI interface				
+string SimStudy::create_sim_study_file(const vector <Graph> &graph) const
+{
+	stringstream ss;
+	for(const auto &gr : graph){
+		ss << gr.x_label << "|" << gr.y_label << "|";
+		ss << num_str(gr.xmin) << "|" << num_str(gr.xmax) << "|";
+		ss << num_str(gr.ymin) << "|" << num_str(gr.ymax) << "|";
+		
+		ss << gr.ele.size() << "|";
+		for(const auto &el : gr.ele){
+			switch(el.type){
+			case LINE_GT: ss << "line"; break;
+			case POINT_GT: ss << "point"; break;
+			case XERROR_GT: ss << "x-error"; break;
+			case YERROR_GT: ss << "y-error"; break;
+			}
+			ss << "|";
+			ss << el.col << "|";
+			ss << el.lw << "|";
+			switch(el.line_type){
+			case SOLID_LINE: ss << "solid"; break;
+			case DASH_LINE: ss << "dashed"; break;
+			case DOTTED_LINE: ss << "dotted"; break;
+			}
+			ss << "|";
+			switch(el.point_type){
+			case CROSS_PT: ss << "cross"; break;
+			case PLUS_POINT: ss << "plus"; break;
+			}
+			ss << "|";
+			ss << el.key << "|";
+			
+			ss << el.pos.size() << "|";
+			for(const auto &po : el.pos){
+				ss << num_str(po.x) << "|" << num_str(po.y) << "|"; 
+				ss << num_str(po.min) << "|" << num_str(po.max) << "|"; 
+			}
+		}			
+		ss << endl;
+	}
+	
+	return ss.str();
+}
+
+
+/// Creates a graph
+Graph SimStudy::create_graph(string x_label, string y_label, double xmin, double xmax, double ymin, double ymax) const
+{
+	Graph graph;
+	graph.x_label = x_label;
+	graph.y_label = y_label;
+	graph.xmin = xmin;
+	graph.xmax = xmax;
+	graph.ymin = ymin;
+	graph.ymax = ymax;
+	
+	return graph;
+}
+	
+	
+/// Gets parameter value
+vector <double> SimStudy::get_parameter_values(const vector <string> &param_vec, const SpecInfo &si, const Model &model) const
+{
+	auto N = param_vec.size();
+	vector <double> value(N,UNSET);
+	
+	// Extracts any parameter from data
+	for(auto li : si.data_sim){
+		auto len = li.length();
+		
+		auto i = 0u;
+		while(i < len){
+			while(i < len && li.substr(i,2) != "<<") i++;
+		
+			if(i < len){
+				auto i_st = i;
+				while(i < len && li.substr(i,2) != ">>") i++;
+			
+				if(i == len) emsg("<< brackets not match");
+				
+				auto cont = li.substr(i_st+2,i-i_st-2);
+			
+				auto spl = split(cont,'|');
+				if(spl.size() == 3){
+					auto k = find_in(param_vec,spl[0]);
+					if(k != UNSET){
+						if(begin_str(spl[1],"$") && si.param_name == spl[1].substr(1) && si.data_param){
+							value[k] = 0;
+						}
+						else{
+							value[k] = number(spl[1]);
+						}
+					}
+				}					
+			}
+		}
+	}
+	
+	for(auto i = 0u; i < N; i++){
+		if(value[i] == UNSET){
+			value[i] = get_param_value(param_vec[i],model);
+		}
+	}
+	
+	return value;
+}
+
+	
 /// Combines results from a tornado run
-void Validation::tornado_result(string spec_file, ExtFactor ext_factor, bool no_question, string file)
+void SimStudy::tornado_result(string spec_file, ExtFactor ext_factor, bool no_question, string file)
 {
 	auto si = load_spec_info(TORNADO_PLOT,spec_file);
 	
@@ -435,7 +683,10 @@ void Validation::tornado_result(string spec_file, ExtFactor ext_factor, bool no_
 	if(!end_str(file,".bici")) run_error("The file does not end in '.bici'");
 	auto name = file.substr(0,file.length()-5);
 	
-	auto tor_dir = name+"_tornado/";
+	auto na = name+"_tornado";
+	if(si.suffix != "") na += "_"+si.suffix;
+	
+	auto tor_dir = na+"/";
 	auto run_dir = tor_dir+"run/";
 	auto op_dir = tor_dir+"op/";
 	
@@ -449,16 +700,16 @@ void Validation::tornado_result(string spec_file, ExtFactor ext_factor, bool no_
 	
 	auto nrun = si.n;
 	
-	auto valid_run = get_valid_run(nrun,run_dir,vector<string>());
+	auto sim_study_run = get_sim_study_run(nrun,run_dir,vector<string>());
 		
 	vector <Table> param_stats;
 	vector <Table> pred_acc_stats;
 		
 	percentage_start(RUN_PER);
-	for(auto r = 0u; r < valid_run.size(); r++){
-		percentage(r,valid_run.size());
+	for(auto r = 0u; r < sim_study_run.size(); r++){
+		percentage(r,sim_study_run.size());
 	
-		auto fi = valid_run[r].file;
+		auto fi = sim_study_run[r].file;
 		
 		Model model(INF,ext_factor,no_question);  
 		Mpi mpi(UNSET,model);
@@ -484,23 +735,23 @@ void Validation::tornado_result(string spec_file, ExtFactor ext_factor, bool no_
 	
 	percentage_end();
 	
+	vector <Graph> graph_list;
+	
 	{
 		auto R = param_stats.size(); 
 		
 		const auto &tab0 = param_stats[0];
 		auto N = tab0.nrow;
 		
-		vector <bool> value_unset(N,false);
-
-		vector <double> value;
-		{ // Works out the true value for the parameter
-			for(auto i = 0u; i < N; i++){
-				auto na = tab0.ele[i][0];
-				auto val = get_param_value(na,model_base);
-				value.push_back(val);
-			}
+		vector <string> param_vec;
+		for(auto i = 0u; i < N; i++){
+			param_vec.push_back(tab0.ele[i][0]);
 		}
-	
+		
+		vector <bool> value_unset(N,false);
+		
+		auto value = get_parameter_values(param_vec,si,model_base);
+
 		vector < vector <Stat> > stat;
 		stat.resize(N);
 		
@@ -549,7 +800,7 @@ void Validation::tornado_result(string spec_file, ExtFactor ext_factor, bool no_
 			}
 		}
 		
-		auto tname = "result.csv";
+		string tname = "result.csv";
 		{	
 			auto file = tor_dir+tname;
 			ofstream fout(file);
@@ -632,33 +883,43 @@ void Validation::tornado_result(string spec_file, ExtFactor ext_factor, bool no_
 			auto file = gp+"gp_single.txt";
 			ofstream fout(file);
 			check_open(fout,file);
-		
 			fout << gp_header();
-				
-			fout << "set yrange [0:" << nrun+1 << "]" << endl;
-			fout << "unset ytics" << endl;
+	
+			auto file2 = gp+"gp.txt";
+			ofstream fout2(file);
+			check_open(fout2,file);
+			fout2 << gp_header_multi();
 
 			for(auto i = 0u; i < N; i++){
-				auto name = add_escape_char(tab0.ele[i][0]);
+				auto name = tab0.ele[i][0];
 				
-				name = convert_label(name);
+				auto graph = create_graph(name,"",UNSET,UNSET,0,nrun+1);
+				graph.add_point(tor_dir+"/"+tname,3+4*i,1,4,CROSS_PT,"#000000","");
+				graph.add_xerror(tor_dir+"/"+tname,3+4*i,1,3+4*i+1,3+4*i+2,4,SOLID_LINE,"#000000","");
+				graph.add_line(tor_dir+"/gp/"+"true_value.csv",2+i,1,4,DASH_LINE,"#0000ff","");
+	
+				add_gnuplot(graph,fout);
 				
-				fout << "set xlabel '"+name+"' font ',30'" << endl;
-				fout << "unset ylabel" << endl;
-
-				fout << "plot '../" << tname << "' using " << 3+4*i << ":1 ps 1 lw 4 lc '#000000' notitle,\\" << endl;
-				fout << "'../" << tname << "' using " << 3+4*i << ":1:" << 3+4*i+1 << ":" << 3+4*i+2 << " with xerrorbars ls 1 lw 4 notitle,\\" << endl;
-				fout << "'true_value.csv' using " << 2+i << ":1 with lines ls 2 notitle" << endl;
+				add_gnuplot(graph,fout2);
+				
+				graph_list.push_back(graph);
 			}
 		}
-		
+	
+		/*
 		{  // Creates gp scripts
 			auto file = gp+"gp.txt";
 			ofstream fout(file);
 			check_open(fout,file);
 		
 			fout << gp_header_multi();
-				
+			
+			auto graph = create_graph(name,"",UNSET,UNSET,0,nrun+1);
+			graph.add_point(tor_dir+"/"+tname,3+4*i,1,4,CROSS_PT,"#000000","");
+			graph.add_xerror(tor_dir+"/"+tname,3+4*i,1,3+4*i+1,3+4*i+2,4,SOLID_LINE,"#000000","");
+			graph.add_line(tor_dir+"/gp/"+"true_value.csv",2+i,1,4,DASH_LINE,"#0000ff","");
+	
+	
 			fout << "set yrange [0:" << nrun+1 << "]" << endl;
 			fout << "unset ytics" << endl;
 
@@ -675,6 +936,7 @@ void Validation::tornado_result(string spec_file, ExtFactor ext_factor, bool no_
 				fout << "'true_value.csv' using " << 2+i << ":1 with lines ls 2 lw 2 notitle" << endl;
 			}
 		}
+		*/
 	}
 	
 	{
@@ -705,15 +967,93 @@ void Validation::tornado_result(string spec_file, ExtFactor ext_factor, bool no_
 		fout << output_table(tab0);
 	}
 
+	auto content = create_sim_study_file(graph_list);
+	op.init(input);
+	op.create_sim_study(tor_dir+"output.bici",content);
+	
 	cout << endl << "RESULTS: In directory '" << tor_dir << "'." << endl;
+	cout << endl << "BICI-SCRIPT: File '" << tor_dir << "output.bici'." << endl;
 	//cout << "PLOT: Gnuplot can be used to plot results. Go to the 'gp' sub-directory and type 'gnuplot gp.txt' to generate graphs and 'ps2pdf gp.ps gp.pdf' to convert to pdf." << endl;
 	
-	cout << "PLOT: Gnuplot can be used to plot results. Go to the 'gp' sub-directory and type 'gnuplot gp_single.txt' to generate graphs and 'ps2pdf gp_single.ps gp.pdf' to convert to pdf." << endl;
+	cout << endl << "PLOT: Gnuplot can be used to plot results. Go to the 'gp' sub-directory and type 'gnuplot gp_single.txt' to generate graphs and 'ps2pdf gp_single.ps gp.pdf' to convert to pdf." << endl;
+}
+
+
+/// Adds a graph to a gnuplot file
+void SimStudy::add_gnuplot(const Graph &gr, ofstream &fout) const
+{
+	if(gr.x_label != ""){		
+		auto name = convert_label(add_escape_char(gr.x_label));	
+		fout << "set xlabel '"+name+"' font ',30'" << endl;
+	}
+	else{
+		fout << "unset xlabel" << endl;
+	}
+	
+	//if(!is_tt_stat(na) && is_log(si,stat[i])) fout << "set logscale y" << endl; 
+	//else fout << "unset logscale y" << endl; 
+		
+		
+	if(gr.y_label != ""){		
+		auto name = convert_label(add_escape_char(gr.y_label));	
+		fout << "set ylabel '"+name+"' font ',30'" << endl;
+	}
+	else{
+		fout << "unset ylabel" << endl;
+	}
+	
+	fout << "plot ";
+	
+	for(const auto &el : gr.ele){
+		fout << "'" <<  el.file << "' using ";
+		switch(el.type){
+		case POINT_GT: 
+			fout << el.xcol << ":" << el.ycol << " ps 1 lw " << el.lw << " lc '" << el.col << "' ";
+			break;
+			
+		case LINE_GT: 
+			fout << el.xcol << ":" << el.ycol << " with lines lw " << el.lw << " lc '" << el.col << "' ";
+			break;
+		
+		case XERROR_GT:
+			fout << el.xcol << ":" << el.ycol << ":" << el.mincol << ":" << el.maxcol << " with xerrorbars lw " << el.lw << " lc '" << el.col << "' ";
+			break;
+			
+		case YERROR_GT:
+			fout << el.xcol << ":" << el.ycol << ":" << el.mincol << ":" << el.maxcol << " with errorbars lw " << el.lw << " lc '" << el.col << "' ";
+			break;
+		}
+	}
+}
+
+
+/// CHecks that characters are allowed in the suffix
+void SimStudy::check_suffix(string st) const
+{
+		string not_allow = "/<>:\"\\|?*";
+	
+	for(auto i = 0u; i < st.length(); i++){
+		auto ch = st.substr(i,1);
+		if(find_in(not_allow,ch) != UNSET){
+			run_error("In the suffix '"+st+"' the character '"+ch+"' is not allowed");
+		}
+	}
+}
+
+
+/// Gets directory name
+string SimStudy::get_scan_na(const SpecInfo &si) const
+{
+	auto na = add_escape_char(si.param_name);
+	if(si.suffix != "") na += "_"+si.suffix;
+	
+	na = replace(na,"\\","");
+	return na;
 }
 
 
 /// Sets up a parameter scan
-void Validation::scan_setup(string spec_file, ExtFactor ext_factor, string file) 
+void SimStudy::scan_setup(string spec_file, ExtFactor ext_factor, string file) 
 {
 	auto nc = num_core();
 	if(nc != 1) run_error("Setup requires only one core");
@@ -723,22 +1063,20 @@ void Validation::scan_setup(string spec_file, ExtFactor ext_factor, string file)
 	auto name = file.substr(0,file.length()-5);
 	
 	auto si = load_spec_info(SCAN_PLOT,spec_file);
-		
-	auto na = add_escape_char(si.param_name);
-	na = replace(na,"\\","");
-
+	auto na = get_scan_na(si);
+	
 	auto tor_dir = name+"_scan_"+na+"/";
 	auto run_dir = tor_dir+"run/";
 	auto op_dir = tor_dir+"op/";
-		
+
 	auto ncore_inf = 1u;
 	
-	vector <ValidRun> valid_run;
+	vector <SimStudyRun> sim_study_run;
 	{                                        // Removes data and copies into 
 		Model model(INF,ext_factor,true); 
 		Mpi mpi(UNSET,model);   
 		Output output(model,mpi);    
-		Input input(model,file,UNSET,mpi);     // Imports information from input into model
+		Input input(model,file,UNSET,mpi,true);// Imports information from input into model
 		
 		if(input.datadir != "") alert_input("Scanning can currently only be run on BICI-script with embedded files (i.e. no separate data directory).");
 		
@@ -761,7 +1099,7 @@ void Validation::scan_setup(string spec_file, ExtFactor ext_factor, string file)
 			}
 		}
 		
-		valid_run = get_valid_run(si.value_sim.size(),run_dir,si.data_sim);
+		sim_study_run = get_sim_study_run(si.value_sim.size(),run_dir,si.data_sim);
 		
 		const auto &det = model.details;
 	
@@ -769,13 +1107,13 @@ void Validation::scan_setup(string spec_file, ExtFactor ext_factor, string file)
 	
 		delete_files(model,output,tor_dir,run_dir,op_dir,spec_file);
 	
-		for(auto r = 0u; r < valid_run.size(); r++){
+		for(auto r = 0u; r < sim_study_run.size(); r++){
 			if(si.data_param){ // If parameter in data specification then alters that
 				auto sub = false;
 				auto rep = tstr(si.value_sim[r]);
 				auto na = "$"+si.param_name;
 				auto len = na.length();
-				for(auto &st : valid_run[r].data_sim_lines){			
+				for(auto &st : sim_study_run[r].data_sim_lines){			
 					auto i = 0u;
 					while(i+len < st.length()){
 						if(st.substr(i,len) == na){
@@ -791,16 +1129,16 @@ void Validation::scan_setup(string spec_file, ExtFactor ext_factor, string file)
 			else{              // If parameter in BICI-script then alter that
 				output.change_sim_value(si.param_name,si.value_sim[r]);
 			}
-			output.copy(valid_run[r].file);
+			output.copy(sim_study_run[r].file);
 		}
 	}
 	
-	run_sim_data(name+"_"+na,op_dir,si.para,valid_run,ncore_inf,ext_factor,file,"scan-res",spec_file,si.extinct_info);
+	run_sim_data(name+"_"+na,op_dir,si.para,sim_study_run,ncore_inf,ext_factor,file,"scan-res",spec_file,si.extinct_info,si.suffix);
 }
 
 
 /// Makes sure not all values are zero (otherwise gnuplot interprets as undefined)
-bool Validation::is_log(const SpecInfo &si, vector <Stat> &stat) const
+bool SimStudy::is_log(const SpecInfo &si, vector <Stat> &stat) const
 {
 	if(si.log_on == false) return false;
 	
@@ -816,16 +1154,8 @@ bool Validation::is_log(const SpecInfo &si, vector <Stat> &stat) const
 }
 
 
-/// Determines label on x axis
-string Validation::get_si_name(const SpecInfo &si) const
-{
-	if(si.data_param) return convert_label(si.param_name);
-	return convert_label("True "+si.param_name);
-}
-
-		
 /// Combines results from scan runs
-void Validation::scan_result(string spec_file, ExtFactor ext_factor, bool no_question, string file)
+void SimStudy::scan_result(string spec_file, ExtFactor ext_factor, bool no_question, string file)
 {
 	auto si = load_spec_info(SCAN_PLOT,spec_file);
 	
@@ -837,10 +1167,10 @@ void Validation::scan_result(string spec_file, ExtFactor ext_factor, bool no_que
 	if(!end_str(file,".bici")) run_error("The file does not end in '.bici'");
 	auto name = file.substr(0,file.length()-5);
 	
+	auto na = get_scan_na(si);
+	
 	auto pname = si.param_name;
 	
-	auto na = add_escape_char(pname);
-	na = replace(na,"\\","");
 	auto tor_dir = name+"_scan_"+na+"/";
 	auto run_dir = tor_dir+"run/";
 	
@@ -854,15 +1184,15 @@ void Validation::scan_result(string spec_file, ExtFactor ext_factor, bool no_que
 
 	auto prop = get_param_prop(si.param_name);
 	
-	auto valid_run = get_valid_run(si.value_sim.size(),run_dir,vector<string>());
+	auto sim_study_run = get_sim_study_run(si.value_sim.size(),run_dir,vector<string>());
 		
 	vector <Table> param_stats;
 	
 	percentage_start(RUN_PER);
-	for(auto r = 0u; r < valid_run.size(); r++){
-		percentage(r,valid_run.size());
+	for(auto r = 0u; r < sim_study_run.size(); r++){
+		percentage(r,sim_study_run.size());
 	
-		auto fi = valid_run[r].file;
+		auto fi = sim_study_run[r].file;
 		
 		Model model(INF,ext_factor,no_question);  
 		Mpi mpi(UNSET,model);
@@ -884,14 +1214,12 @@ void Validation::scan_result(string spec_file, ExtFactor ext_factor, bool no_que
 	const auto &tab0 = param_stats[0];
 	auto N = tab0.nrow;
 	
-	vector <double> value;
-	{ // Works out the true value for the parameter
-		for(auto i = 0u; i < N; i++){
-			auto na = tab0.ele[i][0];
-			auto val = get_param_value(na,model_base);
-			value.push_back(val);
-		}
+	vector <string> param_vec;
+	for(auto i = 0u; i < N; i++){
+		param_vec.push_back(tab0.ele[i][0]);
 	}
+		
+	auto value = get_parameter_values(param_vec,si,model_base);
 	
 	vector < vector <Stat> > stat;
 	stat.resize(N);
@@ -901,7 +1229,7 @@ void Validation::scan_result(string spec_file, ExtFactor ext_factor, bool no_que
 		ofstream fout(file);
 		check_open(fout,file);
 		
-		fout << "Run,\"" << pname << " value\"";
+		fout << "Run,\"" << si.param_name << " value\"";
 		for(auto i = 0u; i < N; i++) fout << ",\"" << add_escape_char(tab0.ele[i][0]) << " ESS\"";
 		fout << endl;
 		
@@ -943,7 +1271,7 @@ void Validation::scan_result(string spec_file, ExtFactor ext_factor, bool no_que
 
 	vector <bool> value_unset(N,false);		
 
-	auto tname = "result.csv";
+	string tname = "result.csv";
 	{	
 		auto file = tor_dir+tname;
 		ofstream fout(file);
@@ -972,44 +1300,57 @@ void Validation::scan_result(string spec_file, ExtFactor ext_factor, bool no_que
 			fout << endl;
 		}
 	}
-
+	
 	auto gp = tor_dir+"gp/";
 	op.ensure_directory(gp);
+	
+	vector <Graph> graph_list;
 	
 	{  // Creates gp scripts
 		auto file = gp+"gp_single.txt";
 		ofstream fout(file);
 		check_open(fout,file);
-	
 		fout << gp_header();
+
+		auto file2 = gp+"gp.txt";
+		ofstream fout2(file);
+		check_open(fout2,file);
+		fout2 << gp_header_multi();
 
 		if(si.log_on) fout << "set logscale x" << endl; 
 				
 		fout << "set size square" << endl;
 		
-		auto namex = get_si_name(si);
-			
+		auto namex = si.param_name;
+		input.remove_escape_char(namex);
+		auto name_scan = namex;
+		if(!si.data_param) namex = "True "+namex;
+	
 		for(auto i = 0u; i < N; i++){
-			auto na = tab0.ele[i][0];
-			auto namey = add_escape_char(na);
-			namey = convert_label(namey);
+			auto namey = tab0.ele[i][0];
 			
-			if(!is_tt_stat(na) && is_log(si,stat[i])) fout << "set logscale y" << endl; 
-			else fout << "unset logscale y" << endl; 
-		
-			fout << "set xlabel '"+namex+"' font ',30'" << endl;
-			fout << "set ylabel '"+namey+"' font ',30'" << endl;
-			
-			fout << "plot '../" << tname << "' using " << 2 << ":" << 4+4*i << " ps 1 lw 4 lc '#000000' notitle,\\" << endl;
-			fout << "'../" << tname << "' using " << 2 << ":" << 4+4*i << ":" << 4+4*i+1 << ":" << 4+4*i+2 << " with yerrorbars ls 1 lw 4 notitle";
-			if(!value_unset[i]){			
-				fout << ",\\" << endl;
-				fout << "'../" << tname << "' using " << 2 << ":" << 3+4*i << " with lines ls 2 notitle";
+			auto graph = create_graph(namex,namey,UNSET,UNSET,UNSET,UNSET);
+			graph.add_point(tor_dir+"/"+tname,2,4+4*i,4,CROSS_PT,"#000000","");
+			graph.add_yerror(tor_dir+"/"+tname,2,4+4*i,4+4*i+1,4+4*i+2,4,SOLID_LINE,"#000000","");
+	
+			if(name_scan == namey){
+				graph.add_line(tor_dir+"/"+tname,2,2,4,DASH_LINE,"#0000ff","");
 			}
-			fout << endl;
+			else{
+				if(!value_unset[i]){	
+					graph.add_line(tor_dir+"/"+tname,2,3+4*i,4,DASH_LINE,"#0000ff","");
+				}
+			}
+			
+			add_gnuplot(graph,fout);
+				
+			add_gnuplot(graph,fout2);
+				
+			graph_list.push_back(graph);
 		}
 	}
 
+	/*
 	{  // Creates gp scripts
 		auto file = gp+"gp.txt";
 		ofstream fout(file);
@@ -1036,14 +1377,20 @@ void Validation::scan_result(string spec_file, ExtFactor ext_factor, bool no_que
 			fout << "'../" << tname << "' using " << 2 << ":" << 3+4*i << " with lines ls 2 lw 2 notitle" << endl;
 		}
 	}
+	*/
+	
+	auto content = create_sim_study_file(graph_list);
+	op.init(input);
+	op.create_sim_study(tor_dir+"output.bici",content);
 	
 	cout << endl << "RESULTS: In directory '" << tor_dir << "'." << endl;
-	cout << "PLOT: Gnuplot can be used to plot results. Go to the 'gp' sub-directory and type 'gnuplot gp.txt' to generate graphs and 'ps2pdf gp.ps gp.pdf' to convert to pdf." << endl;
+	cout << endl << "BICI-SCRIPT: File '" << tor_dir << "output.bici'." << endl;
+	cout << endl << "PLOT: Gnuplot can be used to plot results. Go to the 'gp' sub-directory and type 'gnuplot gp.txt' to generate graphs and 'ps2pdf gp.ps gp.pdf' to convert to pdf." << endl;
 }
 
 
 /// Returns a header for a gp file
-string Validation::gp_header() const
+string SimStudy::gp_header() const
 {
 	stringstream ss;
 	ss << "set style line 1 lt 1 lc rgb '#000000' lw 4" << endl;
@@ -1058,7 +1405,7 @@ string Validation::gp_header() const
 
 
 /// Returns a header for a gp file
-string Validation::gp_header_multi() const
+string SimStudy::gp_header_multi() const
 {
 	stringstream ss;
 	ss << "set style line 1 lt 1 lc rgb '#000000' lw 2" << endl;
@@ -1074,7 +1421,7 @@ string Validation::gp_header_multi() const
 
 
 /// Converts label into what can be used in gnuplot
-string Validation::convert_label(string name) const 
+string SimStudy::convert_label(string name) const 
 {
 	name = replace(name,"\\alpha","{/Symbol a}");  
 	name = replace(name,"\\beta","{/Symbol b}");  
@@ -1122,7 +1469,7 @@ string Validation::convert_label(string name) const
 
 
 /// Determines if a quantity is a statistic
-bool Validation::is_tt_stat(string na) const 
+bool SimStudy::is_tt_stat(string na) const 
 {
 	if(na == "N^origin" || na == "N^infected" || na == "N^unobs" || 
 	   na == "N^mut-tree" || na == "N^mut-origin" || na == "t^root" || na == "α^IPA") return true;
@@ -1132,7 +1479,7 @@ bool Validation::is_tt_stat(string na) const
 
 
 /// Gets tha value of a parameter
-double Validation::get_param_value(string na, const Model &model) const 
+double SimStudy::get_param_value(string na, const Model &model) const 
 {
 	if(is_tt_stat(na)) return UNSET;
 	
@@ -1147,12 +1494,14 @@ double Validation::get_param_value(string na, const Model &model) const
 
 			
 /// Gets a parameter reference from a parameter name
-ParamRef Validation::get_param_ref(string na, const Model &model) const
+ParamRef SimStudy::get_param_ref(string na, const Model &model) const
 {;
 	auto prop = get_param_prop(na);
 	const auto &param = model.param;
 	
 	auto pna = add_escape_char(prop.name);
+	
+	ParamRef pr;
 	
 	auto th = 0u; while(th < param.size() && add_escape_char(param[th].name) != pna) th++;
 	if(th == param.size()) run_error("Could not find parameter '"+na+"'");
@@ -1174,14 +1523,14 @@ ParamRef Validation::get_param_ref(string na, const Model &model) const
 		}
 	}
 	
-	ParamRef pr; pr.th = th; pr.index = index;
+	pr.th = th; pr.index = index;
 	
 	return pr;
 }
 
 
 /// Loads up information about stopping extinction
-ExtinctInfo Validation::load_extinction(string te) const
+ExtinctInfo SimStudy::load_extinction(string te) const
 {
 	te =  trim(remove_quote(te));
 	
@@ -1216,5 +1565,3 @@ ExtinctInfo Validation::load_extinction(string te) const
 
 	return ei;
 }
-
-

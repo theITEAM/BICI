@@ -58,6 +58,7 @@
 	set-ind-effect-sim
 	set-ind-effect-inf
 	set-ind-effect-post-sim
+	sim-study-data
 	simulation / sim
 	species
 	state-inf
@@ -711,7 +712,7 @@ function process_command(cname,loop,line)
 	case "generation-inf": inf_generation_command(line); break;
 	case "trans-diag-inf": trans_diag_command(line); break;
 	case "proposal-inf": proposal_inf_command(); break;
-	
+	case "sim-study-data": sim_study_data_command(); break;
 	default: 
 		if(find_in(data_command_list,cname) != undefined){
 			import_data_table_command(cname);

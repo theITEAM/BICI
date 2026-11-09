@@ -2399,7 +2399,7 @@ function output_add_trans_radio_filt(tfilt,p,cl,so,index)
 	case "sim": case "gen": type = "SimSourceProb"; break;
 	case "inf": type = "SourceProb"; break;
 	case "ppc": type = "PostSimSourceProb"; break; 
-	default: ppr("type not recognised"); break;
+	default: prr("type not recognised"); break;
 	}
 	add_warning({mess:so.type, mess2:"The transition does not agree with with the model.", warn_type:type, p:p, ind:index});
 }
@@ -2446,7 +2446,7 @@ function output_add_trans_filt(tfilt,p,cl,so,index)
 			}
 			break;
 		
-		default: error("Should bnot be def"); break;
+		default: error("Should not be def"); break;
 		}
 	}
 

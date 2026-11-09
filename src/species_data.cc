@@ -165,7 +165,9 @@ void Species::check_obs_trans_times_same()
 					auto name2 = source[ob2.so].name;
 					if(ob2.type == OBS_COMP_EV){
 						if(ob.tdiv == ob2.tdiv){
-							if(trans_comp_err == "") trans_comp_err = te+"Due to being ill defined, the transition time "+tstr(calc_t(tdiv,details))+" in data source '"+name+"' cannot be at the same time as the compartmental observation in data source '"+name2+"'.";
+							if(trans_comp_err == ""){
+								trans_comp_err = te+"Due to being ill defined, the transition time "+tstr(calc_t(tdiv,details))+" in data source '"+name+"' cannot be at the same time as the compartmental observation in data source '"+name2+"'.";
+							}
 							trans_comp_num++;
 						}
 					}
@@ -2105,7 +2107,7 @@ void Species::jiggle_data(Operation mode)
 					if(ob.tdiv > TINY) ob.tdiv -= TINY;
 					break;
 					
-				case OBS_SINK_EV: case OBS_TRANS_EV: 
+				//case OBS_SINK_EV: case OBS_TRANS_EV: 
 				default:
 					if(ob.tdiv < T-TINY) ob.tdiv += TINY;
 					break;
@@ -2116,26 +2118,19 @@ void Species::jiggle_data(Operation mode)
 	
 	Hash hash_t;
 	
-	// Adds times to hash time when NOT a transition event
+	// Adds times to hash time for specified events
 	for(auto &ind : individual){	
 		for(const auto &ev : ind.ev){
 			auto vec = hash_t.get_vec_double(ev.tdiv);
 			hash_t.add(0,vec);
 		}
 		
-		/*
 		for(const auto &ob : ind.obs){
-			switch(ob.type){
-			case OBS_SOURCE_EV: case OBS_SINK_EV: case OBS_TRANS_EV: break;
-			default:
-				{
-					auto vec = hash_t.get_vec_double(ob.tdiv);
-					hash_t.add(0,vec);
-				}
-				break;
+			if(ob.type == OBS_COMP_EV){
+				auto vec = hash_t.get_vec_double(ob.tdiv);
+				hash_t.add(0,vec);
 			}
 		}
-		*/
 	}
 	
 	
@@ -2205,50 +2200,47 @@ void Species::jiggle_data(Operation mode)
 		if(t_enter != UNSET) tmin = t_enter;
 		if(t_leave != UNSET) tmax = t_leave;
 		
-		//if(trans_tree || trans_tree_output){
-		if(true){
-			for(auto &ob : ind.obs){
-				switch(ob.type){
-				case OBS_SOURCE_EV: case OBS_SINK_EV: case OBS_TRANS_EV: 
-					{
-						auto t = ob.tdiv;
+		for(auto &ob : ind.obs){
+			switch(ob.type){
+			case OBS_SOURCE_EV: case OBS_SINK_EV: case OBS_TRANS_EV: 
+				{
+					auto t = ob.tdiv;
+					
+					if(hash_t.existing(hash_t.get_vec_double(t)) != UNSET || t == (unsigned int)(t)){
+						const auto loopmax = 100;
+						auto loop = 0u;
 						
-						if(hash_t.existing(hash_t.get_vec_double(t)) != UNSET || t == (unsigned int)(t)){
-							const auto loopmax = 100;
-							auto loop = 0u;
+						do{
+							auto d = (double(loop)*range)/loopmax;
 							
-							do{
-								auto d = (double(loop)*range)/loopmax;
+							t = ob.tdiv + d;
 								
-								t = ob.tdiv + d;
-									
-								if(t >= tmin && t <= tmax &&
-									hash_t.existing(hash_t.get_vec_double(t)) == UNSET){
-									break;
-								}
-								
-								t = ob.tdiv - d;
-								if(t >= tmin && t <= tmax &&
-									hash_t.existing(hash_t.get_vec_double(t)) == UNSET){
-									break;
-								}
-								loop++;
-							}while(loop < loopmax);
-							
-							if(loop == loopmax){
-								alert_input("Could not deal with transition event time '"+tstr(t)+"' on individual '"+ind.name+"'");
+							if(t >= tmin && t <= tmax &&
+								hash_t.existing(hash_t.get_vec_double(t)) == UNSET){
+								break;
 							}
 							
-							//cout << ob.tdiv << " -> " << t << " jiggle" << endl;
-							ob.tdiv = t;	
+							t = ob.tdiv - d;
+							if(t >= tmin && t <= tmax &&
+								hash_t.existing(hash_t.get_vec_double(t)) == UNSET){
+								break;
+							}
+							loop++;
+						}while(loop < loopmax);
+						
+						if(loop == loopmax){
+							alert_input("Could not deal with transition event time '"+tstr(t)+"' on individual '"+ind.name+"'");
 						}
-						auto vec = hash_t.get_vec_double(t);
-						hash_t.add(0,vec);
+						
+						//cout << ob.tdiv << " -> " << t << " jiggle" << endl;
+						ob.tdiv = t;	
 					}
-					break;
-					
-				default: break;
+					auto vec = hash_t.get_vec_double(t);
+					hash_t.add(0,vec);
 				}
+				break;
+				
+			default: break;
 			}
 		}
 	}

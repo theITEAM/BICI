@@ -67,6 +67,8 @@ double gamma_from_cdf(double p, double mean, double cv, string &warn);
 double gamma_probability(double x, double mean, double cv);
 double gamma_upper_probability(double xmin, double mean, double cv);
 double gamma_upper_probability_no_log(double xmin, double mean, double cv);
+double inv_gamma_sample(double alpha, double beta);
+double inv_gamma_probability(double x, double alpha, double beta);
 double beta_sample(double alpha, double beta, string &warn);
 double beta_from_cdf(double p, double alpha, double beta, string &warn);
 double beta_probability(double x, double alpha, double beta, string &warn);
@@ -234,7 +236,8 @@ vector <unsigned int> combine_lists(const vector < vector <unsigned int> > &list
 double log_thresh(double val);
 void print_random(string te);
 void check_open(ofstream &fout, string file);
-		
+Table load_table_simp(const string file);
+				
 // In utils_eqn.cc
 EquationInfo add_equation_info(string _te, EqnType _type, unsigned int _p = UNSET, unsigned int _cl = UNSET);
 string check_valid_name(string name, string type);

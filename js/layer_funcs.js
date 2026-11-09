@@ -748,6 +748,14 @@ function add_screen_buts(lay)
 			break;
 		}
 		break;
+		
+	case "Sim. Study":
+		right_menu = "with key";
+		break;
+		
+	case "Figures":
+		right_menu = "with key";
+		break;
 	}
 	
 	if(inter.view_graph.value != undefined) right_menu = "GraphView";

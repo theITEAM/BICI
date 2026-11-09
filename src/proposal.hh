@@ -20,6 +20,10 @@ class Proposal                             // Implements a proposal
 		
 		string print_info() const;
 		void MH(State &state);
+		double shape_probability(double shape, double shape_m_one_sum, double shape_sum, double num_trans) const;
+		double var_probability(double va, double logx_sum, double logx_sq_sum, double num_trans) const;
+		double wei_sca_probability(double va, double pow_sum, double shape, double num_trans) const;
+		void direct_sample(State &state);
 		void param_det(State &state);
 		
 		unsigned int plot_index;
@@ -102,6 +106,7 @@ class Proposal                             // Implements a proposal
 		bool all_events_correct;               // Flag determining if all obs events correct
 	
 		void MH_event(State &state);
+		void MH_resample_event(State &state);
 		void MH_multi_event(State &state);
 		void MH_event_all(State &state);
 		void MH_ind_local(State &state);
@@ -128,6 +133,7 @@ class Proposal                             // Implements a proposal
 		void param_event_joint(Direction dir, State &state);
 		void init_cond_frac(State &state);
 		double calculate_al(const Like &like_ch, double prop_prob) const;
+		string proposal_warning() const;
 		string diagnostics(double total_time) const;
 		void update(State &state);
 		void switch_enter_source(State &state);
@@ -150,6 +156,7 @@ class Proposal                             // Implements a proposal
 		void mbp_population_affect();
 		void set_mvn(double si_, const CorMatrix &cor_matrix);
 		double param_resample(PV &param_val, State &state,  bool mbp=false, bool ie_shift=false);
+		void param_direct_update(double val, PV &param_val, State &state);
 		Result update_prop_ie(double ratio, State &state);
 		double mvn_probability(const vector <double> &param_prop1, const vector <double> &param_prop2) const;
 		bool prop_info_on() const;
@@ -185,6 +192,7 @@ class Proposal                             // Implements a proposal
 		string print_fa(unsigned int nfa, unsigned int ntr) const;
 		string print_range(string te, const vector <double> &list, bool float_num) const;
 		void conv_exp_fe_ie();
+		void get_tminmax(double &tmin, double &tmax, unsigned int e, const vector <Event> &event, const Species &sp) const;
 
 	// Used in proposal_local.cc
 	private:

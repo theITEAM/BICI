@@ -1,6 +1,12 @@
 NEW NEW UPDATE:
 CHRIS
-- In the validation approached introduced an extinction criterion (this is useful because it filters out epidemics which natally die out early o
+- Introduced "Direct sampling". For parameters where it is possible to (approximately or exactly) resample their gvalue 
+- Made alteration to how MCMC proposal are dynamically adjusted 
+- Added "Text Size" option to the drop-down menu.
+- Added "Add to figure" option and "Figure" page for generating multi-panel figures.
+- Added the possiblity to scale up label sizes in graphs (needed )
+- Added a new type of proposal for events (IND_EVENT_RESAMPLE_PROP). This uses normal/exp approximations to transition distributions to sample individual events. This was added because of poor mixing when coefficient of variation becomes small.   
+- In the simulation study approaches introduced an extinction criterion (this is useful because it filters out epidemics which natally die out early o
 n) 
 - Added a way to incorporate observation parameter under data simnulation through the "<<name,value,prior>>" format.
 - Tested 'data-sim' in core core for all data types.
@@ -24,7 +30,7 @@ n)
 - Corrected bug on phylogentic tree out which was showing 50% instead of 100% at tips. 
 - Added possibility of different data type the the time points at which genetic measurements are made (e.g. immediately after a infection time point)
 - For "First Inf. Comp." added possbilities for entering infection and outside infeciton
-- Got validation (tornado and scan) working on Windows
+- Got simulation study (tornado and scan) working on Windows
 - Added statistics for transmission tree parameter (e.g. t^root) into param-stats-inf
 
 NEW UPDATE:
@@ -65,7 +71,7 @@ GRANT
 - Added equations to thresholds in dynamic parameter simulation.
  
 JAMIE
-- Got validation example "scen-4-1.bici" working (corrected an issue with joint proposal on individual effect covariances / individual effects).
+- Got example "scen-4-1.bici" working (corrected an issue with joint proposal on individual effect covariances / individual effects).
 
 CHRIS
 - Under simulation, changed from individuals attached to Markov equations to individuals attached to transitions. This allows for simulation of initial state under inference with observed transitions to be much more efficient.

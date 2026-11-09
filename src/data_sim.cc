@@ -65,8 +65,6 @@ void DataSim::run(string data_sim_line, unsigned int sim_sel, bool &replace_data
 	line = get_command_tags(data_sim_line,UNSET);
 	if(line.emsg != "") error(line.emsg);
 	
-	param_val_prior.clear();
-	
 	auto cname = line.command;
 	switch(cname){
 	case IC_DATA:
@@ -280,13 +278,6 @@ void DataSim::run(string data_sim_line, unsigned int sim_sel, bool &replace_data
 		if(tab.ele.size() > 0){	
 			output.insert_command(name,p,INF_BANNER,PARAM_BANNER,st,output_table(tab),file,replace_data); 
 		
-			// Adds in any prior for observation parameters
-			bool replace_data;
-			for(const auto &pvp : param_val_prior){
-				auto line = "param name=\""+pvp.name+"\" value=\""+tstr(pvp.val)+"\" prior=\""+pvp.prior+"\"";
-				output.insert_command("",UNSET,PARAM_BANNER,"# OUTPUT",line,"","",replace_data); 
-			}
-		
 			tab.nrow = tab.ele.size();
 			tab.ncol = tab.heading.size();	
 			
@@ -296,6 +287,17 @@ void DataSim::run(string data_sim_line, unsigned int sim_sel, bool &replace_data
 			ds.table = tab;
 			model.species[p].source.push_back(ds);
 		}
+	}
+}
+
+
+/// Adds in any prior for observation parameters
+void DataSim::add_param_val_prior()
+{		
+	bool replace_data;
+	for(const auto &pvp : param_val_prior){
+		auto line = "param name=\""+pvp.name+"\" value=\""+tstr(pvp.val)+"\" prior=\""+pvp.prior+"\"";
+		output.insert_command("",UNSET,PARAM_BANNER,"# OUTPUT",line,"","",replace_data); 
 	}
 }
 
@@ -945,7 +947,12 @@ Stratify DataSim::get_stratify(const Filter &cf, unsigned int p) const
 	vector <unsigned int> index(N,0);
 
 	do{
-		strat.comb.push_back(index);
+		auto erlang_hidden = false;
+		for(auto j = 0u; j < N; j++){
+			if(sp.cla[cl_list[j]].comp[index[j]].erlang_hidden) erlang_hidden = true;
+		}
+		
+		if(!erlang_hidden) strat.comb.push_back(index);
 		
 		auto i = 0u;
 		auto fl = true;
@@ -975,7 +982,9 @@ void DataSim::set_filt_strat(unsigned int com, Filter &cf, Stratify strat, unsig
 		const auto &comp = sp.cla[cl].comp;
 		cf_cl.comp_prob_str.resize(comp.size());
 		for(auto c = 0u; c < sp.cla[cl].comp.size(); c++){
-			if(c == c_sel) cf_cl.comp_prob_str[c] = "1";
+			const auto &co = sp.cla[cl].comp[c];
+			
+			if(c == c_sel || co.erlang_c_start == c_sel) cf_cl.comp_prob_str[c] = "1";
 			else cf_cl.comp_prob_str[c] = "0";
 		}
 	}
@@ -1952,7 +1961,7 @@ void DataSim::genetic_data_sim(const State &state, Table &tab)
 		auto p = infn.p;
 		auto i = infn.i;
 		const auto &ind = state.species[p].individual[i];
-		
+
 		const auto &ev = ind.ev;
 		
 		auto t = infn.tdiv_start;
@@ -1966,16 +1975,16 @@ void DataSim::genetic_data_sim(const State &state, Table &tab)
 			io.mut_num = poisson_sample(seq_var+(t-t_start)*mut_rate,warn);
 			if(warn != "") error("Problem with sampling mutation events: "+warn);
 		}
-		else{
-			while(e < ev.size() && ev[e].tdiv != t) e++;
-			if(e == ev.size()) emsg("Could not find event");
-		}
+		
+		while(e < ev.size() && ev[e].tdiv != t) e++;
+		if(e == ev.size()) emsg("Could not find event");
 		
 		const auto &sp = model.species[p];
 		
 		// Works out the time when the individual is no longer in the infectious state
 		
 		auto tmax = t_end;
+
 		while(e < ev.size()){
 			auto c = ev[e].c_after;
 			if(c == UNSET || sp.comp_gl[c].infected != true){
@@ -1986,8 +1995,10 @@ void DataSim::genetic_data_sim(const State &state, Table &tab)
 		}
 
 		const auto &ti_list = ind_times[p][i];
+		
 		for(auto k = 0u; k < ti_list.size(); k++){
 			auto tt = ti_list[k];
+			
 			if(tt > t && tt < tmax){
 				if(ran() < fr){   // Inserts an observation
 					auto k = 0u; while(k < infn.inf_ev.size() && tt > infn.inf_ev[k].tdiv) k++;
@@ -1999,7 +2010,7 @@ void DataSim::genetic_data_sim(const State &state, Table &tab)
 							infn2.from.index++;
 						}
 					}
-				
+		
 					InfEvent ie_new;
 					ie_new.tdiv = tt; 
 					ie_new.type = GENETIC_OBS;
@@ -2311,7 +2322,7 @@ void DataSim::get_obs_param(string &ta, bool substitute)
 			
 			auto name = spl[0];
 			if(!check_valid_param_name(name)) error(wa+"The value '"+name+"' isn't a valid parameter name");
-	
+
 			for(const auto &par : model.param){
 				if(par.name == name){
 					error(wa+"Parameter '"+name+"' is already defined in the model");
@@ -2475,6 +2486,8 @@ vector < vector < vector <double> > > DataSim::get_ind_times(const State &state)
 		}
 	}
 	else{
+		auto T = state.T;
+		
 		auto spl = split(data_times,','); 
 		for(auto d = 0u; d < spl.size(); d++){
 			auto na = spl[d];
@@ -2489,6 +2502,9 @@ vector < vector < vector <double> > > DataSim::get_ind_times(const State &state)
 					
 						auto warn = "In data source '"+na+"': ";
 						
+						auto shift = 0.0;
+						if(so.cname == TRANS_DATA) shift = 0.1;
+
 						switch(so.cname){
 						case COMP_DATA: case TRANS_DATA: case TEST_DATA:
 							for(auto r = 0u; r < tab.nrow; r++){
@@ -2498,9 +2514,23 @@ vector < vector < vector <double> > > DataSim::get_ind_times(const State &state)
 								auto t = number(tab.ele[r][1]);
 								if(t == UNSET) error(warn+"'"+tab.ele[r][1]+"' is not a number");
 								
-								auto tdiv = model.calc_tdiv(t);
+								auto tdiv = model.calc_tdiv(t+shift);
 								
 								const auto &il = ind_list[k];
+								
+								if(tdiv > 0 && tdiv < T){
+									auto fl = false;
+									for(auto td : ind_times[il.p][il.i]){
+										if(td == tdiv){ fl = true; break;}	
+									}
+								
+									if(!fl){
+										ind_times[il.p][il.i].push_back(tdiv);
+									}
+								}
+								
+								/*
+								
 								
 								// Shifts time to ensure that time is within the infection period
 								const auto &ind = state.species[il.p].individual[il.i];
@@ -2540,6 +2570,7 @@ vector < vector < vector <double> > > DataSim::get_ind_times(const State &state)
 								}
 								
 								ind_times[il.p][il.i].push_back(tdiv);
+								*/
 							}
 							break;
 						
@@ -2565,7 +2596,6 @@ vector < vector < vector <double> > > DataSim::get_ind_times(const State &state)
 			sort(tims.begin(),tims.end());
 		}
 	}
-	
 	
 	return ind_times;
 }

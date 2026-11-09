@@ -670,3 +670,114 @@ function add_corner_link(te,ac,lay)
 	let w = text_width(te,fo);
 	lay.add_button({te:te, x:corner.x, y:lay.dy-2, dx:w+0.2, dy:1, type:"Link", ac:ac, si:si, font:fo});
 }
+
+
+/// Reduces the number of sim study plot
+function left_sim_study()
+{
+	inter.sim_study_num--;
+	if(inter.sim_study_num < 0) inter.sim_study_num = model.sim_study_data.length-1;
+	inter.graph.init = undefined;
+}
+	
+	
+/// Increases the number of sim study plot
+function right_sim_study()
+{
+	inter.sim_study_num++;
+	if(inter.sim_study_num == model.sim_study_data.length) inter.sim_study_num = 0;
+	inter.graph.init = undefined;
+}
+
+
+/// Adds the graphs from simulation study
+function add_sim_study_buts(lay)
+{
+	let cx = corner.x;
+	let cy = corner.y;
+	
+	let title = "Simulation study plot ("+(inter.sim_study_num+1)+" / "+ model.sim_study_data.length+")";
+	
+	cy = lay.add_title(title,cx,cy,{te:ind_sing_tt_plot_text});
+	cy += 1;
+
+	if(inter.graph.init != true){
+		let data=[];
+		
+		if(inter.sim_study_num >= model.sim_study_data.length){
+			inter.sim_study_num = 0;
+		}
+		
+		let gr = model.sim_study_data[inter.sim_study_num];
+		
+		for(let i = 0; i < gr.ele.length; i++){
+			let el = gr.ele[i];
+		
+			let dash = 0;
+			switch(el.line_type){
+			case "solid": dash = 0;	break;
+			case "dashed": dash = 1; break;
+			case "dotted": dash = 2; break;
+			}
+			
+			let thick = Number(gr.lw)/2;
+			
+			switch(el.type){
+			case "point": 
+				{
+					let po = [];
+					for(let j = 0; j < el.pos.length; j++){
+						let pos = el.pos[j];
+			
+						switch(el.point_type){
+						case "cross":
+							data.push({type:"Cross", col:el.col, key_na:gr.key, x:Number(pos.x), y:Number(pos.y)});
+							break;
+						
+						default:
+							error("point type not recognised");
+							break;
+						}
+					}		
+				}
+				break;
+				
+			case "line": 
+				{
+					let po = [];
+					for(let j = 0; j < el.pos.length; j++){
+						let pos = el.pos[j];
+						po.push({x:Number(pos.x),y:Number(pos.y)});
+					}		
+					data.push({type:"Line", col:el.col, key_na:gr.key, point:po, dash:dash, thick:thick});
+				}
+				break;
+				
+			case "x-error":
+				for(let j = 0; j < el.pos.length; j++){
+					let po = el.pos[j];
+					data.push({type:"HErrorBar", y:Number(po.y), xmin:Number(po.min), x:Number(po.x), xmax:Number(po.max), col:el.col}); 
+				}
+				break;
+				
+			case "y-error":
+				for(let j = 0; j < el.pos.length; j++){
+					let po = el.pos[j];
+					data.push({type:"ErrorBar", x:Number(po.x), ymin:Number(po.min), y:Number(po.y), ymax:Number(po.max), col:el.col}); 
+				}
+				break;
+			}
+		}
+		
+		let op = {x_label:gr.x_label, x_param:true, y_label:gr.y_label, y_param:true};
+
+		inter.graph.define("Line plot","Graph",data,op);
+		inter.graph.init = true;
+	}		
+				
+	let dy = scalable_dy(cy,lay);
+				
+	inter.graph.create(cx,cy,graph_width-right_menu_width,dy,lay);
+		
+	//lay.add_corner_button([["Back","Grey","CancelViewInd"]],{x:lay.dx-button_margin.dx, y:lay.dy-button_margin.dy});
+}

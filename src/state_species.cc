@@ -2680,3 +2680,237 @@ double StateSpecies::get_tra_rate(double tdiv, unsigned int trg) const
 	
 	return mev.value_t[0];
 }
+
+
+/// Modifies a transition normal distribution based on individual effects 
+void StateSpecies::trans_norm_dist_ind_mod(TransNormDist &tnd, unsigned int trg, const Individual &ind) const 
+{
+	const auto &tra = sp.tra_gl[trg];
+	const auto &eq = eqn[tra.dist_param[0].eq_ref];
+	
+	auto fac = eq.indfac(ind);
+	if(fac == 1) return;
+	
+	switch(tra.type){
+	case EXP_RATE: case EXP_RATE_NM: 
+		tnd.grad *= fac;
+		break;
+		
+	case EXP_MEAN: case EXP_MEAN_NM: 
+		tnd.grad /= fac;
+		break;
+	
+	case GAMMA: case ERLANG: case LOG_NORMAL: case WEIBULL: 
+		tnd.mean *= fac;
+		tnd.sd *= fac;
+		break;
+	
+	case PERIOD: 
+		break;
+	}		
+}
+
+
+/// Gets a normal or exponential approximation to the event time distribution
+TransNormDist StateSpecies::event_trans_norm_dist(unsigned int trg1, unsigned int trg2, double tmin, double tmax, const Individual &ind, const vector <TransNormDist> &trans_norm_dist) const
+{
+	TransNormDist tnd; 
+	
+	auto tnd1 = trans_norm_dist[trg1];
+	if(tnd1.ind_mod) trans_norm_dist_ind_mod(tnd1,trg1,ind);
+	
+	if(trg2 == UNSET){  // No event after
+		tnd = tnd1;
+		if(tnd.on && tnd.type == NORM_DIST) tnd.mean += tmin;
+		return tnd;
+	}
+	
+	auto tnd2 = trans_norm_dist[trg2];
+	if(tnd2.ind_mod) trans_norm_dist_ind_mod(tnd2,trg2,ind);
+	
+	if(!tnd1.on){
+		tnd = tnd2;
+		if(tnd.on){
+			if(tnd.type == NORM_DIST) tnd.mean = tmax - tnd.mean;
+			else tnd.grad *= -1;
+		}
+		
+		return tnd;
+	}
+
+	if(!tnd2.on){
+		tnd = tnd1;
+		if(tnd.on && tnd.type == NORM_DIST) tnd.mean += tmin;
+		return tnd;
+	}
+	
+	// Combines together two distributions
+	switch(tnd1.type){
+	case EXP_DIST:
+		switch(tnd2.type){
+		case EXP_DIST:
+			tnd = tnd1;
+			tnd.grad -= tnd2.grad;
+			break;
+			
+		case NORM_DIST:
+			tnd = tnd2;
+			tnd.mean = tmax - tnd2.mean + tnd.sd*tnd.sd*tnd1.grad;
+			break;
+		}
+		break;
+		
+	case NORM_DIST:
+		switch(tnd2.type){
+		case EXP_DIST:
+			tnd = tnd1;
+			tnd.mean = tmin + tnd1.mean - tnd.sd*tnd.sd*tnd2.grad;
+			break;
+			
+		case NORM_DIST:
+			{
+				auto m1 = tmin + tnd1.mean, var1 = tnd1.sd*tnd1.sd;
+				auto m2 = tmax - tnd2.mean, var2 = tnd2.sd*tnd2.sd;
+				
+				tnd = tnd1;
+				tnd.mean = (m1*var2 + m2*var1)/(var1+var2);
+				tnd.sd = sqrt(var1*var2/(var1+var2));
+			}
+			break;
+		}
+		break;		
+	}
+	
+	return tnd;
+}
+
+
+/// Provides a normal approximation to transition distributions
+vector <TransNormDist> StateSpecies::get_trans_norm_dist() const
+{
+	vector <TransNormDist> trans_norm_dist;
+	
+	for(auto tr = 0u; tr < sp.tra_gl.size(); tr++){
+		const auto &tra = sp.tra_gl[tr];
+			
+		TransNormDist tnd;
+		tnd.ind_mod = false;
+		
+		if(tra.time_vari) tnd.on = false;
+		else{
+			tnd.on = true;
+			
+			switch(tra.type){
+			case EXP_RATE: case EXP_MEAN:
+				tnd.type = EXP_DIST;
+				tnd.grad = -get_tra_rate(0,tr);			
+				
+				if(sp.markov_eqn[tra.markov_eqn_ref].ind_variation) tnd.ind_mod = true;	
+				break;
+		
+			default:
+				{
+					const auto &nmt = sp.nm_trans[tra.nm_trans_ref];	
+					const auto &ref = nmt.dist_param_eq_ref;
+
+					const auto &precalc = param_val.precalc;
+				
+					vector <double> ref_val(ref.size());
+					
+					for(auto i = 0u; i < ref.size(); i++){	
+						const auto &eq = eqn[ref[i]];
+						ref_val[i] = eq.calculate_no_time(precalc);
+						
+						if(eq.ind_eff) tnd.ind_mod = true;		
+					}
+				
+					switch(tra.type){
+					case EXP_RATE_NM: 
+						tnd.type = EXP_DIST;
+						tnd.grad = -ref_val[0]*dt;
+						break;
+						
+					case EXP_MEAN_NM: 
+						tnd.type = EXP_DIST;
+						tnd.grad = -dt/ref_val[0];
+						break;
+						
+					default:
+						{
+							auto msd = get_mean_sd(tra.type,ref_val);
+							tnd.type = NORM_DIST;
+				
+							tnd.mean = msd.mean;
+							tnd.sd = msd.sd;
+						}
+						break;
+					}
+				}
+				break;
+			}
+		}
+		
+		trans_norm_dist.push_back(tnd);
+	}
+
+	if(false){
+		for(auto tr = 0u; tr < sp.tra_gl.size(); tr++){
+			const auto &tra = sp.tra_gl[tr];
+			const auto &tnd = trans_norm_dist[tr];
+			
+			cout << add_escape_char(tra.name) << ": ";
+			if(!tnd.on) cout << "off";
+			else{			
+				if(tnd.type == EXP_DIST) cout << "EXP_DIST grad=" << tnd.grad;
+				else  cout << "NORM_DIST mean=" << tnd.mean << " sd=" << tnd.sd;
+			}
+			cout << endl;
+		}
+		
+		emsg("tnd");
+	}
+	
+	return trans_norm_dist;
+}
+
+
+/// Samples from a transition normal distribution
+double StateSpecies::sample_trans_norm_dist(const TransNormDist &tnd, double tmin, double tmax, string &warn) const 
+{
+	if(tnd.type == EXP_DIST){ // Samples from an exponential distribution
+		auto tdif = tmax-tmin;
+		if(tnd.grad < 0){       // Samples from start time
+			auto r = -tnd.grad;
+			auto umin = exp(-tdif*r);
+			return tmin  - log(umin + (1-umin)*ran())/r;
+		}
+		else{                   // Samples from end time
+			auto r = tnd.grad;
+			auto umin = exp(-tdif*r);
+			return tmax  + log(umin + (1-umin)*ran())/r;
+		}
+	}
+	else{                     // Normal sample
+		return normal_sample(tnd.mean,tnd.sd,warn);
+	}
+}
+ 
+ 
+/// Probaiblity for sampling from a transition normal distribution
+double StateSpecies::prob_trans_norm_dist(double t, const TransNormDist &tnd, double tmin, double tmax) const 
+{
+	if(tnd.type == EXP_DIST){ // Samples from an exponential distribution
+		auto tdif = tmax-tmin;
+		if(tnd.grad < 0){ // Samples from start time
+			auto r = -tnd.grad;
+			return log(r/(1-exp(-tdif*r))) - r*(t-tmin);
+		}
+		else{
+			auto r = tnd.grad;
+			return log(r/(1-exp(-tdif*r))) - r*(tmax-t);
+		}
+	}
+	else{
+		return normal_probability(t,tnd.mean,tnd.sd);
+	}
+}

@@ -725,7 +725,7 @@ void Output::prop_summary(string te) const
 {
 	if(!op()) return;
 		
-	if(debugging || false){
+	if(debugging || false){ 
 		cout << "proposal.txt output" << endl;
 		auto file = "proposal.txt";
 		ofstream fout(file);
@@ -1309,7 +1309,7 @@ string Output::trace_init() const
 	ss << ",L^markov,L^non-markov,L^ie,L^dist,L^obs,L^genetic-proc,L^genetic-obs,L^init";
 
 	if(model.mode == INF || model.mode == EXT) ss << ",Prior";
-	
+		
 	ss << endl;
 	
 	return ss.str();
@@ -2353,6 +2353,15 @@ void Output::set_diagnostics(unsigned int ch, string diag)
 }
 
 
+/// Set proposal warning
+void Output::set_proposal_warning(unsigned int ch, string te)
+{
+	if(te == "") return;
+	Diagnostic di; di.ch = ch; di.te = te;
+	proposal_warning_store.push_back(di);
+}
+
+
 /// Generates the final outputs
 void Output::copy(string file)
 {
@@ -2419,7 +2428,19 @@ bool Output::genetic_not_converged(const vector <Particle> &part) const
 	return true;
 }
 
+
+/// Creates a simulation study plot
+void Output::create_sim_study(string file, string content)
+{
+	ofstream fout(file);
+
+	for(const auto &lr : lines_raw) fout << lr.st << endl;
 	
+	fout << "sim-study-data file=\"[[" << endl;
+	fout << content << "]]\"" << endl;
+}
+
+
 /// Generates the final outputs
 void Output::end(string file, unsigned int total_cpu)
 {
@@ -2583,6 +2604,14 @@ void Output::end(string file, unsigned int total_cpu)
 
 		auto alg_warn_flag = false;
 		
+		auto pro_warn_store = proposal_warning_store;
+	#ifdef USE_MPI	
+		mpi.transfer_diagnostic(pro_warn_store);
+	#endif		
+		for(const auto &wa : pro_warn_store){
+			final_warning.push_back("Chain "+tstr(wa.ch)+": "+wa.te);
+		}
+		
 		if(model.details.diagnostics_on){
 			auto diagnostic = diagnostic_store;
 		
@@ -2596,6 +2625,7 @@ void Output::end(string file, unsigned int total_cpu)
 		}
 	
 		if(op() && (model.mode == INF || model.mode == EXT) && com_op == false){
+			//if(op() && (model.mode == INF || model.mode == EXT)){
 			output_param_statistics(param_samp,fout,final_warning);
 		}
 		

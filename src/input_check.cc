@@ -48,14 +48,14 @@ void Input::check_initial_pop_error(bool end)
 			if(end == true){
 				switch(sp.type){
 				case POPULATION: case DETERMINISTIC:
-					if(ninitpop == 0 && naddpop == 0 && !sp.contains_source){
+					if(ninitpop == 0 && naddpop == 0 && !sp.contains_source && !sup){
 						alert_import("Either 'Init. Pop.' or 'Add Pop.' must be set for species '"+name+"'");
 						return;
 					}
 					break;
 				
 				case INDIVIDUAL:
-					if(ninitpop == 0 && naddind == 0 && !sp.contains_source){
+					if(ninitpop == 0 && naddind == 0 && !sp.contains_source && !sup){
 						alert_import("Either 'Init. Pop.' or 'Add Ind.' must be set for species '"+name+"'");
 						return;
 					}

@@ -199,6 +199,14 @@ class Layer
 				}
 			}
 			break;
+		
+		case "Sim. Study":
+			add_sim_study_buts(this);
+			break;
+			
+		case "Figures":
+			add_figures_buts(this);
+			break;
 			
 		default: error("Page "+inter.page_name+" not set up"); break;
 		}
@@ -1251,6 +1259,7 @@ class Layer
 		case "BubbleBack": add_bubble_back_buts(this); break;
 		case "Bubble": add_bubble_buts(this); break;
 		case "LowerMenu": model.add_lower_menu_buts(this); break;
+		case "LowerMenu": model.add_lower_menu_buts(this); break;
 		case "UpperMenu": model.add_upper_menu_buts(this); break;
 		case "ViewWarning": model.add_view_warning_buts(this); break;
 		case "AddCompartment": model.add_compartment_new_buts(this); break;
@@ -1299,6 +1308,7 @@ class Layer
 		case "GraphTransitions": inter.graph.add_transition_buts(this); break;
 		case "AnimControls": inter.graph.add_animcontrol_buts(this); break;
 		case "SamplingCheckbox": sampling_checkbox(this); break;
+		case "Figures": add_figure_content(this); break;
 		default: error("Layer "+this.name+" not recognised"); break;
 		}
 	}

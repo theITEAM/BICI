@@ -492,7 +492,7 @@ void StateSpecies::add_event_ref(unsigned int i, unsigned int ee, const vector <
 	auto &event = ind.ev;
 	auto &ev = event[ee];
 	const auto &precalc = param_val.precalc;
-	
+
 	switch(ev.type){
 	case NM_TRANS_EV:
 		{

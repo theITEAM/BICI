@@ -44,6 +44,8 @@ class Equation                             // Stores information about an equati
 		
 		vector <unsigned int> popcomb_ref;     // Stores the population combinations used in the equation
 		
+		vector <unsigned int> param_linear;    // Defines any parameters the equation is linear in
+		
 		vector <unsigned> source_tr_gl;        // Stores any global transitions from source (if eqn SOURCE_RATE)
 		
 		vector <unsigned int> ind_eff_mult;    // Potential individual effect multipier
@@ -93,7 +95,7 @@ class Equation                             // Stores information about an equati
 		void print_mult(string name, const vector <EqItem> &item) const;
 		
 		double indfac(const Individual &ind) const;
-		bool param_linear(unsigned int th) const;
+		bool is_param_linear(unsigned int th) const;
 		double is_num() const;
 		bool is_zero() const;
 		bool is_one() const;
@@ -225,9 +227,10 @@ class Equation                             // Stores information about an equati
 		//void get_pop_grad_calc_factorise();
 		//void set_precalc();
 		EqItem get_precalc(const vector <Calculation> &calc) const;
-		
-	private:
+		void set_linear_param();
 	
+	private:
+
 	// In equation_calculate.cc
 	public:
 		double calculate_constant() const;
@@ -242,10 +245,12 @@ class Equation                             // Stores information about an equati
 		double calculate_param(const vector <double> &precalc) const;
 		double calculate_value() const;
 		double calculate_no_popcomb(unsigned int ti, const vector <double> &precalc) const; 
+		double calculate_no_time(const vector <double> &precalc) const;
 		double calculate_integral(unsigned int i, const vector < vector <double> > &popcomb_t, const vector <double> &precalc, const vector < vector < vector <double> > > &derive_val) const;
 		double calculate_derive_item(unsigned int ti, unsigned int num, const vector < vector < vector <double> > > &derive_val) const;
 		double calculate_derive(unsigned int ti, const vector < vector <double> > &popcomb_t, const vector <double> &precalc, const vector < vector < vector <double> > > &derive_val) const;
 		double calculate_indfac(const Individual &ind, unsigned int ti, const vector <double> &popcomb, const vector <double> &precalc) const;
+		double calculate_indfac_no_time(const Individual &ind, const vector <double> &precalc) const;
 		double calculate_pop_grad(unsigned int pref, unsigned int ti, const vector <double> &popcombw_value, const vector <double> &precalc) const;
 		double calculate_no_pop(unsigned int ti, const vector <double> &precalc) const;
 		double calculate_linear(unsigned int ti, const vector <double> &popcomb, const vector <double> &precalc) const;

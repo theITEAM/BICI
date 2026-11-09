@@ -3478,6 +3478,7 @@ class Model
 		if(res.run_warning_show == true) return;
 
 		let wa = res.run_warning;
+	
 		if(wa.length > 0){
 			if(wa.length == 1){
 				alert_help("Run time warning",add_full_stop(wa[0]));

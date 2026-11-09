@@ -425,10 +425,10 @@ Layer.prototype.plot_button = function (bu,ov)
 		
 	case "BayesFactor":
 		{
-			let mar = 0.05;
+			let mar = 0.05*lab_sc;
 			if(ov){ cv.globalAlpha = 0.4; clear_rectangle(x,y,dx,dy);}
 			draw_round_rectangle(x+mar,y+mar,dx-2*mar,dy-2*mar,0.2,WHITE,BLACK);  
-			center_text("BF",x+dx/2+0.05,y+1.05,get_font(0.8,"bold"),BLACK,dx); 
+			center_text("BF",x+dx/2+0.05*lab_sc,y+1.05*lab_sc,get_font(0.8*lab_sc,"bold"),BLACK,dx); 
 			if(ov) cv.globalAlpha = 1;
 		}
 		break;
@@ -851,7 +851,7 @@ Layer.prototype.plot_button = function (bu,ov)
 			let font = get_font(si);
 
 			draw_plus(x+0.6,y+dy/2-0.03,0.35,BLACK,WHITE);
-			plot_text("Create model",x+1.2,y+dy/2+0.4*si,font,BLACK);
+			plot_text(te,x+1.2,y+dy/2+0.4*si,font,BLACK);
 		}
 		break;
 		
@@ -1517,7 +1517,6 @@ Layer.prototype.plot_button = function (bu,ov)
 				}
 			}
 			
-			
 			let cam = bu.cam;
 			
 			let scale = cam.scale;
@@ -1528,7 +1527,7 @@ Layer.prototype.plot_button = function (bu,ov)
 			
 			let liw = MEDIUMLINE;
 			
-			let si_lab = 2.5*si;
+			let si_lab = 2.5*si*lab_sc;
 			
 			if(sel){ liw = THICKLINE; si *= 1.5;}
 			else{
@@ -1542,7 +1541,8 @@ Layer.prototype.plot_button = function (bu,ov)
 	
 			//liw = THICKLINE;
 			
-			if(big_eqn){ liw = THICKLINE; si *= 1.5;}
+			if(lab_sc != 1) liw = THICKLINE; 
+			si *= lab_sc;
 			
 			for(let i = 0; i < bu.points.length - 1; i++){
 				let colp = col;
@@ -1561,9 +1561,7 @@ Layer.prototype.plot_button = function (bu,ov)
 				}
 			}
 		
-		
-			
-			if(si_lab >  si_limit_label){
+			if(si_lab > si_limit_label){
 				let label = bu.tr.label;
 		
 				if(label != ""){
@@ -2252,24 +2250,6 @@ Layer.prototype.plot_button = function (bu,ov)
 			let co = BLACK; if(ov) co = DGREY;
 			let par = model.param[bu.i];
 	
-			/*
-			switch(par.variety){
-			case "normal":
-				if(par.derive){ co = RED; if(ov) co = LRED;} 
-				if(par.fixed_effect){ co = DGREY; if(ov) co = GREY;} 
-				
-				let i = find(eqn_types,"name",par.type);
-				if(i != undefined){
-					if(eqn_types[i].obs_model == true){ co = DBROWN; if(ov) co = BROWN;}
-				}					
-				if(par.variance == true){ co = DCYAN; if(ov) co = CYAN;} 
-				break;
-			case "const": co = DBLUE; if(ov) co = BLUE; break;
-			case "dist": co = DPURPLE; if(ov) co = PURPLE; break;
-			case "reparam": co = DGREEN; if(ov) co = "#66bb66"; break;
-			}
-			*/
-			
 			co = BLACK; if(ov) co = DGREY;
 			
 			draw_round_rectangle(x+mar,y+mar,dx-2*mar,dy-2*mar,dy*0.2,co,WHITE,NORMLINE); 
@@ -2280,13 +2260,13 @@ Layer.prototype.plot_button = function (bu,ov)
 		break;
 	
 	case "x-axis":
-		draw_line(x,y,x+dx,y+dy,BLACK,NORMLINE);    
-		draw_arrow(x+dx-0.1,y+dy,x-0.1,y,0.7,BLACK);
+		draw_line(x,y,x+dx,y+dy,BLACK,get_line_thick());    
+		draw_arrow(x+dx-0.1,y+dy,x-0.1*lab_sc,y,0.7*lab_sc,BLACK);
 		break;
 		
 	case "y-axis":
-		draw_line(x,y,x+dx,y+dy,BLACK,NORMLINE);    
-		draw_arrow(x,y,x+dx,y+dy,0.7,BLACK);
+		draw_line(x,y,x+dx,y+dy,BLACK,get_line_thick());    
+		draw_arrow(x,y,x+dx,y+dy,0.7*lab_sc,BLACK);
 		break;
 	
 	case "x-tick":
@@ -2296,15 +2276,15 @@ Layer.prototype.plot_button = function (bu,ov)
 	case "x-tick-label":
 		{
 			let si = bu.x_si;
-			if(big_eqn) si *= 1.5;
 			inter.graph.draw_xtick_label(x,y,dx,dy,bu.mar,bu.x_lab,bu.x_vert,bu.x_param,si,ov);
 		}
 		break;
 		
 	case "x-label":
-		if(bu.param) center_param_text(te,x+dx/2,y+0.75*dy,si_graph_param_label,BLACK,20);
+		if(bu.param) center_param_text(te,x+dx/2,y+0.75*dy,si_graph_param_label*lab_sc,BLACK,20);
 		else{
-			let fo = get_font(si_graph_label); if(bu.italic) fo = get_font(si_graph_label,"italic","Times");
+			let fo = get_font(si_graph_label*lab_sc);
+			if(bu.italic) fo = get_font(si_graph_label*lab_sc,"italic","Times");
 			center_text(te,x+dx/2,y+0.75*dy,fo,BLACK);
 		}
 		break;
@@ -2318,10 +2298,11 @@ Layer.prototype.plot_button = function (bu,ov)
 		break;
 	
 	case "y-label":
-		if(bu.param) center_vert_param_text(te,x+1.1,y+dy/2,si_graph_param_label,BLACK,20);  
+		if(bu.param) center_vert_param_text(te,x+1.1*lab_sc,y+dy/2,si_graph_param_label*lab_sc,BLACK,20);  
 		else{
-			let fo = get_font(si_graph_label); if(bu.italic) fo = get_font(si_graph_label,"italic","Times");
-			center_vert_text(te,x+0.9,y+dy/2,fo,BLACK);  
+			let fo = get_font(si_graph_label*lab_sc); 
+			if(bu.italic) fo = get_font(si_graph_label*lab_sc,"italic","Times");
+			center_vert_text(te,x+1*lab_sc,y+dy/2,fo,BLACK);  
 		}
 		break;
 		
@@ -2342,8 +2323,8 @@ Layer.prototype.plot_button = function (bu,ov)
 			let col = bu.col;
 			fill_rectangle(x,y,dx,dy,col);
 			if(dx > 3){
-				let si = 1.0; let fo = get_font(si,"bold");
-				center_text(te,x+dx/2,y+dy/2+0.3*si,fo,white_black(col),dx-0.0);
+				let si = si_matrix_ele*lab_sc; let fo = get_font(si,"bold");
+				center_text(te,x+dx/2,y+dy/2+0.3*si,fo,white_black(col),dx);
 			}
 			
 			let mar = 0.1;	
@@ -2359,8 +2340,9 @@ Layer.prototype.plot_button = function (bu,ov)
 	case "MatrixKey":
 		{
 			clear_rectangle(x,y,dx,dy);
+			
 			let ddx = 2;
-			let mary = 0.5;
+			let mary = 0.5*lab_sc;
 			let grad = bu.mkey.grad;
 			let imax = grad.length;
 			
@@ -2373,12 +2355,32 @@ Layer.prototype.plot_button = function (bu,ov)
 			let min = bu.mkey.min, max = bu.mkey.max; 
 			for(let j = 0; j < tick.length; j++){
 				let yy = y+mary+(dy-2*mary)*(1-(tick[j].value-min)/(max-min+TINY));
-				draw_line(x+ddx,yy,x+ddx+0.3,yy,BLACK,NORMLINE);
-				plot_text(tick[j].te,x+ddx+0.5,yy+0.3,get_font(0.8),BLACK,dx-(ddx+0.5)); 
+				draw_line(x+ddx,yy,x+ddx+0.3*lab_sc,yy,BLACK,NORMLINE);
+				plot_text(tick[j].te,x+ddx+0.5*lab_sc,yy+0.3*lab_sc,get_font(0.8*lab_sc),BLACK,dx-(ddx+0.5)); 
 			}
 		}
 		break
 
+	case "LeftButton":
+		{
+			let d = 0.2;
+			fill_rectangle(x,y,dx,dy,WHITE); 
+			let col = RED; if(ov) col = LRED;
+			if(ac == undefined) col = LLGREY;
+			draw_left_arrow(x+d,y+d,dx-2*d,dy-2*d,BLACK,col);
+		}
+		break;
+		
+	case "RightButton":
+		{
+			let d = 0.2;
+			fill_rectangle(x,y,dx,dy,WHITE); 
+			let col = RED; if(ov) col = LRED;
+			if(ac == undefined) col = LLGREY;
+			draw_left_arrow(x+dx-d,y+d,-(dx-2*d),dy-2*d,BLACK,col);
+		}
+		break;
+		
 	case "IndTimelineBut":
 		inter.graph.draw_ind_timeline_button(x,y,dx,dy,bu.name,bu.info,bu.col_timeline,bu.obs);
 		break;
@@ -2402,11 +2404,11 @@ Layer.prototype.plot_button = function (bu,ov)
 			draw_line(x+0.8,y+dy/2,x+2.5,y+dy/2,bu.col,th,bu.dash); 
 			
 			if(bu.op == "trans"){
-				let tsa = text_sup_anno(te,1,dx-(x+3),"arial");
-				plot_text_tsa(tsa,x+3,y+dy/2+0.4,BLACK);
+				let tsa = text_sup_anno(te,si_key*lab_sc,dx-(x+3),"arial");
+				plot_text_tsa(tsa,x+3,y+dy/2+0.4*lab_sc,BLACK);
 			}
 			else{
-				plot_equation(te,x+3,y+dy/2+0.4,1,dx-3.3);
+				plot_equation(te,x+3,y+dy/2+0.4*lab_sc,si_key*lab_sc,dx-3.3);
 			}
 		}
 		break;
@@ -2414,49 +2416,49 @@ Layer.prototype.plot_button = function (bu,ov)
 	case "KeyRect":
 		{
 			clear_rectangle(x,y,dx,dy);
-			let ddy = 0.7; 
+			let ddy = 0.7*lab_sc; 
 			fill_rectangle(x+0.8,y+dy/2-ddy/2,1.7,ddy,bu.col); 
-			plot_equation(te,x+3,y+dy/2+0.35,1,dx-3.3);
+			plot_equation(te,x+3,y+dy/2+0.35*lab_sc,si_key*lab_sc,dx-3.3*lab_sc);
 		}
 		break;
 		
 	case "KeyErrBar":
 		{
 			clear_rectangle(x,y,dx,dy);
-			let xx = x+1.7, dxx = 0.4, mar = 0.1;
+			let xx = x+1.7, dxx = 0.4, mar = 0.1*lab_sc;
 			draw_line(xx,y+mar,xx,y+dy-mar,bu.col,NORMLINE,bu.dash); 
 			draw_line(xx-dxx,y+mar,xx+dxx,y+mar,bu.col,NORMLINE,bu.dash); 
 			draw_line(xx-0.5*dxx,y+dy/2,xx+0.5*dxx,y+dy/2,bu.col,NORMLINE,bu.dash); 
 			draw_line(xx-dxx,y+dy-mar,xx+dxx,y+dy-mar,bu.col,NORMLINE,bu.dash); 
-			plot_equation(te,x+3,y+dy/2+0.4,1,dx-3.3);
+			plot_equation(te,x+3*lab_sc,y+dy/2+0.4*lab_sc,si_key*lab_sc,dx-3.3*lab_sc);
 		}
 		break;
 		
 	case "KeyCross":
 		{
 			clear_rectangle(x,y,dx,dy);
-			let d = 0.3;
-			let xp = x+1.7;
-			let yp = y+dy/2+0.05;
+			let d = 0.3*lab_sc;
+			let xp = x+1.7*lab_sc;
+			let yp = y+dy/2+0.05*lab_sc;
 			let thick = THICKLINE;
 			draw_line(xp-d,yp-d,xp+d,yp+d,bu.col,thick);
 			draw_line(xp-d,yp+d,xp+d,yp-d,bu.col,thick);
-			plot_text(te,x+3,y+dy/2+0.4,get_font(0.8),BLACK); 
+			plot_text(te,x+3*lab_sc,y+dy/2+0.4*lab_sc,get_font(0.8*lab_sc),BLACK); 
 		}
 		break;
 		
 	case "KeyNone":
 		{
 			clear_rectangle(x,y,dx,dy);
-			plot_text(te,x+3,y+dy/2+0.4,get_font(0.8),BLACK); 
+			plot_text(te,x+3*lab_sc,y+dy/2+0.4*lab_sc,get_font(0.8*lab_sc),BLACK); 
 		}
 		break;
 			
 	case "KeySymb":
 		{
 			let xx = x+1.7;
-			let si = 0.5, si2 = 0.5;
-			let siw = 0.5, sih = 0.7;
+			let si = 0.5*lab_sc, si2 = 0.5*lab_sc;
+			let siw = 0.5, sih = 0.7*lab_sc;
 			clear_rectangle(x,y,dx,dy);
 			switch(bu.symb){
 			case "AddObs":
@@ -2468,7 +2470,7 @@ Layer.prototype.plot_button = function (bu,ov)
 			
 			case "RemObs": rem_triangle(xx-0.3,y+0.6*dy-sih/2,siw,sih,BLACK); break;
 				
-			case "MoveObs": fill_semicircle(xx,y+0.55*dy,0.32,WHITE,BLACK,NORMLINE); break;
+			case "MoveObs": fill_semicircle(xx,y+0.55*dy,0.32*lab_sc,WHITE,BLACK,NORMLINE); break;
 			
 			case "TransObs":
 				{
@@ -2477,13 +2479,13 @@ Layer.prototype.plot_button = function (bu,ov)
 				}
 				break;
 				
-			case "CompObs": circle(xx,y+dy/2,0.32,BLACK,NORMLINE); break;
+			case "CompObs": circle(xx,y+dy/2,0.32*lab_sc,BLACK,NORMLINE); break;
 			
 			case "DiagObs": draw_rect(xx-si/2,y+0.6*dy-si/2,si,si,WHITE,BLACK,NORMLINE); break;
 			
 			case "GeneticObs": draw_X(x+1.7,y+dy/2,0.45*dy); break;
 			}
-			plot_text(te,x+3,y+dy/2+0.4,get_font(0.8),BLACK); 
+			plot_text(te,x+3,y+dy/2+0.4*lab_sc,get_font(0.8*lab_sc),BLACK); 
 		}
 		break;
 	
@@ -2503,7 +2505,6 @@ Layer.prototype.plot_button = function (bu,ov)
 
 	case "BannerWarn":
 		{
-			//fill_rectangle(x,y,dx,dy,BLUE); 
 			let fo = get_font(0.9,"bold");
 			let w = text_width(te,fo);
 			let sh = 1;
@@ -2512,6 +2513,15 @@ Layer.prototype.plot_button = function (bu,ov)
 		}
 		break;
 
+	case "FigureImage":
+		fill_rectangle(x,y,dx,dy,WHITE); 
+		if(ov) cv.globalAlpha = 0.5;
+		draw_image(bu.pic,x,y,dx,dy);
+		if(ov) cv.globalAlpha = 1;
+		
+		plot_text(te,x+bu.x_lab,y+bu.y_lab,get_font(bu.si),BLACK);
+		break;
+		
 	case "ModType":
 		fill_rectangle(x,y,dx,dy,WHITE);
 		if(ov) cv.globalAlpha = 0.5;

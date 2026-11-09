@@ -16,21 +16,21 @@ let ver="windows";                                // Determines platform
 
 let mac_temp_dir = "/tmp/BICI_files/";
 
-let win_linux = true;//false;                            // When working on win running linux 
+let win_linux = false;                            // When working on win running linux 
 
 const try_on = true;                              // Deterimines if try/catch is on (true)   
 const turn_off_random_seed = false;               // Used in testing (false)
 let debug = false;                                // Determines if debugger used (false)
 let testing = false;                              // Used logo to load up results (false)
 let load_map_fast = false;                        // If loads up world map from local computer
-let make_one_chain = true;//false;                       // Make into one chain (for diagnostic purposes) TURN OFF
+let make_one_chain = false;                       // Make into one chain (for diagnostic purposes) TURN OFF
+let make_multi_fig = true;                        // Used to make figures with multiple plots 
 let inf_leave_one_chain = false;                  // Cuts all but one chain (memory diagnostic)
 
-if(win_linux || false){ testing = true; debug = true; if(ver == "linux") load_map_fast = true;}
+if(win_linux || true){ testing = true; debug = true; if(ver == "linux") load_map_fast = true;}
 
 let make_file = false;                            // Determines if makes file or runs
 let thick_line = false;                           // Used for making figures
-let big_eqn = false;
 const graph_dia = false;                          // Used to diagnose problems with graphs
 const test_comment = false;                       // Used when checking help comments are correct 
 
@@ -123,7 +123,8 @@ const command_list = [
 {na:"post-sim",ti:0},
 {na:"post-simulation",ti:0},
 {na:"param-mult",ti:0},
-{na:"proposal-inf",ti:0}
+{na:"proposal-inf",ti:0},
+{na:"sim-study-data",ti:0},
 ];
 
 // Lists all commands which need to load files
@@ -216,19 +217,19 @@ const si_drop = 0.8;                               // The font size used for dro
 const si_toolbut = 0.9;                            // Size of text on toolbar buttons
 const si_clatab = 0.8;                             // Size of font in classification tab
 const si_claindextab = 1;                          // Size of font in classification tab for index
-let  si_graph_label = 1.2;                         // Size of font for axis labels
-if(big_eqn) si_graph_label *= 1.5
-let si_graph_param_label = 1.2;                    // Size of font for axis labels- (when parameter)
-if(big_eqn) si_graph_param_label *= 1.5;
-let si_graph_tick = 0.9;                           // Size of font for ticks
-if(big_eqn) si_graph_tick *= 1.5;
-let tick_si = 0.4;                                 // Size of tick marks
+const si_graph_label = 1.2;                        // Size of font for axis labels
+let lab_sc = 1.0;                                  // Sets the overall scale for graph labels
+const si_graph_param_label = 1.2;                  // Size of font for axis labels- (when parameter)
+const si_graph_tick = 0.9;                         // Size of font for ticks
+const si_key = 1;                                  // Font size for key 
+const si_matrix_ele = 1;                           // FOnt size for matrix element
+const tick_si = 0.4;                               // Size of tick marks
 const yaxisgap = 0.5;                              // the extra size on the y-axis tick marks
 const width_table_max = 10;                        // The maximum width for table elements
 const si_big = 1.4;                                // Used for displaying variable names
 const si_sub = 0.7;                                // Size of subscript
 const dy_spline_fac = 0.9;                         // Factor which multiplies line height for splines 
-const dy_spline_fac2 = 0.7;                         // Factor which multiplies line height for splines 
+const dy_spline_fac2 = 0.7;                        // Factor which multiplies line height for splines 
 const dy_table = 1.3;                              // The gap between lines of a table
 const dy_table_param = 1.8;                        // The gap between lines for parameter values
 const expand_dx = 1;                               // Determines the size of the expand textbox icon
@@ -276,7 +277,8 @@ const marnew = 0.1;                                // Margin used for new compar
 const seed_max = 10000;                            // The maximum seed number
 const letter_size = 2;                             // Letter size when making figures 
 const comp_init_pop_max = 4;                       // Maximum number of init pop compartments to view
-
+const figure_lab_x = -0.03;                          // The x position of the label in a figure
+const figure_lab_y = 0.06;                          // The y position of the label in a figure
 const image_scale_factor = 3;                      // Increase in screen size for print image
 const mp4_factor_low = 1;                          // For low quality scale factor
 const mp4_factor_medium = 2;                       // For medium quality scale factor 
@@ -298,9 +300,9 @@ const data_types_sim = ["Init. Cond.", "Dynamic Int."];
 //let chnotallowed = "\"$&=~#\\→";
 let chnotallowed = "\"$&~#\\→";
 let notparam_list = "+-*×/0123456789.{}<>〈〉()|\n\r Σ∫′→;";// Sets not a parameter character
-let paramend_list = "+-*×/|.{}<>〈〉[]$\n\r Σ∫";	            // Sets characters which end parameter
-let name_notallow = "|\"*×_ {}<>〈〉[]()=Σ∫′→;,$&#\\";       // Character not allowed in species, class or comp names
-let name_ch_max = 40;                                   // The maximum number of characters allowed for strings
+let paramend_list = "+-*×/|.{}<>〈〉[]$\n\r Σ∫";	           // Sets characters which end parameter
+let name_notallow = "|\"*×_ {}<>〈〉[]()=Σ∫′→;,$&#\\";      // Character not allowed in species, class or comp names
+let name_ch_max = 40;                                    // The maximum number of characters allowed for strings
 let invalid_name = ["Compartment","Population","Alpha","Distribution","file"];
 
 let latitude_max = 84; // The maximum latitude for 

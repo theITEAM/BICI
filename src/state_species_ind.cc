@@ -332,7 +332,7 @@ void StateSpecies::add_data_event(unsigned int i, double t, const vector <SimTri
 	auto sum = 0.0;
 	for(auto tr = 0u; tr < sp.tra_gl.size(); tr++){
 		const auto &trg = sp.tra_gl[tr];
-	
+
 		if(trg.i == c && trg.ev_type == M_TRANS_EV){ 
 			auto prob = 0.0;
 		
@@ -411,7 +411,7 @@ void StateSpecies::update_ind_c(unsigned int i, double t, unsigned int cl_trans,
 	if(ind.ev.size() == 0) emsg("Should have an event");
 	
 	auto c = ind_sim_c[i];
-	
+
 	if(c == UNSET) emsg("Should not be unset");
 	cpop[c]++;
 	

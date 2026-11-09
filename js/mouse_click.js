@@ -536,13 +536,17 @@ function button_action(bu,action_type)
 			start_worker("Add Cla",{p:p, name:bub.classification_name, index:bub.drop.te, op:{coord:bub.radio.value, default_map:bub.checkbox.check}});
 		}
 		break;
-		
+	
+	case "ApplyTextSize":
+		set_lab_sc();
+		break;
+	
 	case "RadioButton":
 		if(inter.bubble.check_radio_press == false){
 			turn_off_cursor();
 			inter.bubble.check_radio_press = true;
 		}
-		
+	
 		bu.source.value = bu.value;
 		if(bu.source.noupdate != true) reset_graph();
 		break;
@@ -795,7 +799,7 @@ function button_action(bu,action_type)
 	case "SaveAs":
 		change_bubble_mode("SaveOptions");
 		break;
-		
+	
 	case "SaveBICIFile":
 		{
 			close_bubble();
@@ -846,6 +850,10 @@ function button_action(bu,action_type)
 		}
 		break;
 	
+	case "TextSize":
+		change_bubble_mode("TextSizeOptions");
+		break;
+		
 	case "Import":
 		change_bubble_mode("Import Menu");
 		break;
@@ -1334,6 +1342,9 @@ function button_action(bu,action_type)
 			file_add_datatable();
 		}
 		break;
+	
+	case "LeftValid": left_sim_study(); break;
+	case "RightValid": right_sim_study(); break;
 	case "PopulationData": population_data(bu); break;
 	case "PopTransData": poptrans_data(bu); break;
 	case "TableSlider": case "TableSlider2": break;
@@ -2520,6 +2531,105 @@ function button_action(bu,action_type)
 		saving_dialogue("",".png","Export graph");
 		break;
 		
+	case "ExportFigure":
+		close_bubble();
+		saving_dialogue("",".png","Export figure");
+		break;
+		
+	case "SaveFigures":
+		close_bubble();
+		saving_dialogue("",".txt","Save figures");
+		break;
+		
+	case "LoadFigures":
+		close_bubble();
+		loading_dialogue("",".txt","Load figures");
+		break;
+		
+	case "SelFig":
+		select_bubble_over();
+		break;
+		
+	case "AddToFig":
+		{
+			close_bubble();
+		
+			let pic = inter.graph.export_image(image_scale_factor,"MAKEFIG");
+			
+			if(inter.figures.fig.length == 0) create_new_fig();
+			insert_subfig(tab_name(),subtab_name(),pic);
+			
+			initialise_pages();
+		}
+		break;
+	
+	case "FigDown":
+		{
+			let i = bu.op.i;
+			let figs = inter.figures;
+			let subfig = figs.fig[figs.sel].subfig;
+			
+			let st = subfig[i];
+			subfig[i] = subfig[i-1];
+			subfig[i-1] = st;
+			close_bubble();
+		}
+		break;
+		
+	case "FigUp":
+		{
+			let i = bu.op.i;
+			let figs = inter.figures;
+			let subfig = figs.fig[figs.sel].subfig;
+			
+			let st = subfig[i];
+			subfig[i] = subfig[i+1];
+			subfig[i+1] = st;
+			close_bubble();
+		}
+		break;
+	
+	case "FigDelete":
+		{
+			let i = bu.op.i;
+			let figs = inter.figures;
+			let subfig = figs.fig[figs.sel].subfig;
+			
+			subfig.splice(i,1);
+			if(subfig.length == 0){
+				figs.fig.splice(figs.sel);
+				if(figs.sel == figs.fig.length){
+					if(figs.sel == 0){
+						initialise_pages();
+						change_page({pa:"Model",su:"Compartments"});
+					}
+					else{
+						figs.sel--;
+					}
+				}
+			}
+			close_bubble();
+		}
+		break;
+	
+	case "NewFigure":
+		create_new_fig();
+		break;
+	
+	case "LeftFig":
+		{
+			let figs = inter.figures;
+			figs.sel--; if(figs.sel < 0) figs.sel = figs.fig.length-1;
+		}
+		break;
+		
+	case "RightFig":
+		{
+			let figs = inter.figures;
+			figs.sel++; if(figs.sel == figs.fig.length) figs.sel = 0;
+		}
+		break;	
+	
 	case "ExportVideo":
 		{
 			change_bubble_mode("Video");

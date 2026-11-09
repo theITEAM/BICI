@@ -468,6 +468,37 @@ void test_distribution()
 	string warn;
 	
 	{
+		auto alpha = 5.0, beta = 2.0;
+		
+		auto dx = 0.0001;
+		auto sum = 0.0;
+		
+		auto avd = 0.0, avd2 = 0.0;
+		for(auto x = dx; x < 10; x += dx){
+			sum += exp(inv_gamma_probability(x,alpha,beta))*dx;
+		
+			avd += x*exp(inv_gamma_probability(x,alpha,beta))*dx;
+			avd2 += x*x*exp(inv_gamma_probability(x,alpha,beta))*dx;
+			//cout << x << " " << sum << " sum" << endl;
+		}
+		cout << sum << "sum" << endl;
+		
+		auto av = 0.0, av2 = 0.0;
+		auto loopmax = 1000000u;
+		for(auto loop = 0u; loop < loopmax; loop++){
+			auto x = inv_gamma_sample(alpha,beta);
+			av += x;
+			av2 += x*x;
+		}
+		
+		av /= loopmax; av2 /= loopmax;
+		cout <<  beta/(alpha-1) << " " << beta*beta/((alpha-1)*(alpha-1)*(alpha-2)) << " mean" << endl;
+		cout << avd << " " << avd2-avd*avd <<" h12" << endl;
+		cout << av << " " << av2-av*av <<" h12" << endl;
+		return;
+	}
+	
+	{
 		for(auto shape = 1.0; shape < 5; shape += 0.1){
 			auto gam1 = exp(lgamma(1+2.0/shape));
 			auto gam2 = exp(lgamma(1+1.0/shape));

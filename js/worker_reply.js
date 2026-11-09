@@ -21,8 +21,6 @@ worker.onmessage = function (e)
 
 	if(false){ prr("Worker reply: "+ans.type); prr("ans"); prr(ans);}
 
-	//pr(ans.type+"ty");
-
 	if(inter.worker_mess.active != "stop"){
 		if(ans.type != "Start" && ans.type != "StartPPC" && ans.type != "StartEXT" && ans.type != "Import model files"){
 			stop_loading_symbol();
@@ -425,7 +423,14 @@ worker.onmessage = function (e)
 		case "Load File":
 			switch(ans.info){
 			case "BICI_file": case "Import file":
-				model.load(ans);	
+				{
+					delete model.sim_study_data;
+					model.load(ans);	
+					if(model.sim_study_data != undefined){
+						inter.sim_study_num = 0;
+						change_page({pa:"Sim. Study"});
+					}
+				}
 				//prr("Loaded Change Page"); change_page({pa:"Model", su:"Parameters"});
 				break;
 			
@@ -447,7 +452,8 @@ worker.onmessage = function (e)
 		
 		case "Spawn Output":
 			model.load(ans,true);	
-		
+			break;
+			
 		case "Import output": case "Import output2": case "Load Default": 
 			model.load(ans);
 			if(false){ // TURN OFF

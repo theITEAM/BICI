@@ -49,6 +49,14 @@ function load_file()
 	
 	op.path = fileToLoad.path;
 	
+	if(op.type == "Load figures"){
+		if(!load_figures(op.path)){
+			alert_help("Error loading file","Unfortunately, this file could not be loaded");
+			generate_screen();
+		}
+		return;
+	}
+	
 	start_worker("Load File",op);
 }
 
@@ -80,6 +88,14 @@ function save_file(filename,type,pos)
 	case "Export script":
 		start_worker("Export BICI",{save_type:"save", map_store:map_store});
 		return;
+	
+	case "Export figure":
+		export_figure(filename);
+		return;
+		
+	case "Save figures":
+		save_figures(filename);
+		return;
 		
 	case "Export graph":
 		inter.graph.export_image(image_scale_factor,filename);
@@ -89,8 +105,8 @@ function save_file(filename,type,pos)
 		inter.graph.export_video(filename);
 		return;
 		
-	case "Export figure":
-		inter.graph.export_figure(filename);
+	case "Export manual figure":
+		inter.graph.export_manual_figure(filename);
 		return;
 		
 	case "Export table":

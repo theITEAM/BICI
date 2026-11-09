@@ -19,7 +19,7 @@ public:
 	void update(unsigned int s);
 	string diagnostics(double time, double init_time, double anneal_time=UNSET) const;
 	void pas_burn_update(unsigned int s, unsigned int gen_update, double phi);
-	//void join_proposal_update();
+	string proposal_warning() const;
 	void check_join_proposal();
 	unsigned int get_nburnin();
 	void pas_burn_update_run(unsigned int s);
@@ -28,6 +28,9 @@ public:
 	vector <PropInfo> get_prop_info() const;
 	void set_prop_info(const vector <PropInfo> &prop_info);
 	TerminalInfo get_terminal_info(unsigned int ch_tot) const;
+	double prob_ac(unsigned int nac, unsigned int ntr) const;
+	void calculate_prob_ac_trace(unsigned int s);
+	void output_prob_ac_trace() const;
 
 	State state;
 	double Lobs_av;                        // Calculates variance in Lobs (for PAS)
@@ -38,6 +41,8 @@ public:
 
 	vector <Proposal> proposal;            // Stores all the proposals 
 
+	ProbAcTrace prob_ac_trace;             // This is used to generate trace plots for acceptance probability
+	
 private:
 	unsigned int nsample;                  // The total number of samples
 	unsigned int nburnin;                  // The total burn-in time

@@ -873,3 +873,43 @@ EqItem Equation::get_precalc(const vector <Calculation> &calc) const
 	return it;
 }
 
+
+/// Defines any parameters the equation is linear in
+void Equation::set_linear_param()
+{
+	//print_calculation();
+	
+	if(calcu.size() == 0) return;
+	
+	const auto &ca = calcu[calcu.size()-1];
+	const auto &item = ca.item;
+		
+	if(item.size() == 1){
+		if(ca.op != ADD && ca.op != MULTIPLY) return;
+			
+		const auto &it = item[0];
+		if(it.type == PARAMVEC) param_linear.push_back(it.num);
+		return;
+	}
+	
+	if(ca.op != MULTIPLY) return;
+
+	for(auto i = 0u; i < item.size(); i++){
+		const auto &it = item[i];
+		if(it.type == PARAMVEC){
+			auto th = it.num;
+		
+			auto n = 0u;
+			for(const auto &ca : calcu){
+				for(const auto &it : ca.item){
+					if(it.type == PARAMVEC && it.num == th){
+						n++; if(n > 1) break;
+					}
+				}
+				if(n > 1) break;
+			}
+			
+			if(n == 1) param_linear.push_back(th);
+		}
+	}
+}

@@ -353,7 +353,7 @@ class Graph
 			this.tick.y = this.get_tick_marks(ra.ymin,ra.ymax,3);
 		
 			// Works out the width of the y-ticks 
-			let fo = get_font(si_graph_tick);
+			let fo = get_font(si_graph_tick*lab_sc);
 			for(let i = 0; i < this.tick.y.length; i++){
 				let w = text_width(this.tick.y[i].te,fo);
 				if(w > wmax) wmax = w;
@@ -1043,7 +1043,7 @@ class Graph
 			
 		case "Individual":
 			{
-				let y = 0, dy = 2.5*this.barh, gap = 0.4;
+				let y = 0, dy = 2.5*this.barh*lab_sc, gap = 0.4*lab_sc;
 				for(let i = 0; i < this.data.length; i++){
 					let da = this.data[i];
 				
@@ -1699,19 +1699,17 @@ class Graph
 		cv.lineTo(xp,ro(y+dy));
 		
 		let w = da.thick; if(inter.printing) w *= print_line_factor;
-		if(big_eqn) w *= 2;
+		w *= lab_sc;
 		
 		cv.lineWidth = w;
 		cv.strokeStyle = da.col;
 		cv.stroke();	
 		
-		let fo = get_font(0.8);
-		if(big_eqn) fo = get_font(1.5);
+		let fo = get_font(0.8*lab_sc);
 		
 		let wid = text_width(da.te,fo);
 
-		if(big_eqn) vert_text(da.te,xx-0.3,y+wid+0.2,fo,da.col,12); 
-		else vert_text(da.te,xx-0.3,y+wid+0.2,fo,da.col,10); 
+		vert_text(da.te,xx-0.3*lab_sc,y+wid+0.2*lab_sc,fo,da.col,10); 
 	}
 	
 	/// Draws a verticle line with text the other side
@@ -1728,9 +1726,9 @@ class Graph
 		cv.strokeStyle = da.col;
 		cv.stroke();	
 		
-		let fo = get_font(0.8);
+		let fo = get_font(0.8*lab_sc);
 		let wid = text_width(da.te,fo);
-		vert_text(da.te,xx+0.9,y+wid+0.2,fo,da.col,10); 
+		vert_text(da.te,xx+0.9*lab_sc,y+wid+0.2*lab_sc,fo,da.col,10); 
 	}
 	
 	
@@ -1865,7 +1863,7 @@ class Graph
 		for(let i = 0; i < ti.length; i++){
 			let xx = x + dx*(ti[i].value-ra.xmin)/(ra.xmax-ra.xmin);
 			
-			draw_line(xx,y,xx,y+dy,BLACK,NORMLINE);
+			draw_line(xx,y,xx,y+dy,BLACK,get_line_thick());
 		}
 	}
 	
@@ -1902,11 +1900,11 @@ class Graph
 			}
 		}
 		else{
-			let fo = get_font(si_graph_tick);
+			let fo = get_font(si_graph_tick*lab_sc);
 			let ti = this.tick.x;
 			for(let i = 0; i < ti.length; i++){
 				let xx = x+mar.left + (dx-mar.left-mar.right)*(ti[i].value-ra.xmin)/(ra.xmax-ra.xmin);
-				let sh = 0.6; if(big_eqn) sh *= 1.5;
+				let sh = 0.6*lab_sc;
 				center_text(ti[i].te,xx,y+sh,fo,col);  
 			}
 		}
@@ -1922,7 +1920,7 @@ class Graph
 		for(let i = 0; i < ti.length; i++){
 			let yy = y + dy - dy*(ti[i].value-ra.ymin)/(ra.ymax-ra.ymin);
 			
-			draw_line(x,yy,x+dx,yy,BLACK,NORMLINE);
+			draw_line(x,yy,x+dx,yy,BLACK,get_line_thick());
 		}
 	}
 	
@@ -1952,7 +1950,7 @@ class Graph
 			}
 		}
 		else{
-			let fo = get_font(si_graph_tick);
+			let fo = get_font(si_graph_tick*lab_sc);
 			let ti = this.tick.y;
 			for(let i = 0; i < ti.length; i++){
 				let yy = y + dy - 0.2 - (dy-yaxisgap-mar.top)*(ti[i].value-ra.ymin)/(ra.ymax-ra.ymin);
@@ -1967,6 +1965,7 @@ class Graph
 	axes(lay)
 	{
 		let mar = lay.op.mar;
+		
 		if(graph_dia){ error("GRAPH_DIA: axes: op:"); error(lay.op); error(this.op);}
 		
 		lay.add_button({x:mar.left, y:lay.dy-mar.bottom, dx:lay.dx-mar.left, dy:0, type:"x-axis"});
@@ -1977,49 +1976,50 @@ class Graph
 		let x_param = lay.op.x_param;
 			
 		let yl = lay.dy-mar.bottom;
-		
+	
 		if(x_lab){
-			let dy = 0.8; 
-			if(x_vert == true){ yl += 0.3; dy = mar.bottom-2.3;} 
-			else yl += 0.8;
+			let dy = 0.8*lab_sc; 
+			if(x_vert == true){ yl += 0.3*lab_sc; dy = mar.bottom-2.3*lab_sc;} 
+			else yl += 0.8*lab_sc;
 		
 			lay.add_button({x:0, y:yl, dx:lay.dx, dy:dy, mar:mar, x_lab:x_lab, x_vert:x_vert, x_param:x_param, x_si:lay.op.x_si, type:"x-tick-label"});
-			yl += 1;
+			
+			yl += 1*lab_sc;
 					
 			if(this.variety == "Histogram"){
-				let xz = lay.dx-4, yz = lay.dy-1.7;
+				let xz = lay.dx-4*lab_sc, yz = lay.dy-1.7*lab_sc;
 		
-				lay.add_button({x:mar.left-2, y:yz, dx:1.4, dy:1.4, ac:"HistogramSettings", type:"Settings"});
+				lay.add_button({x:mar.left-2*lab_sc, y:yz, dx:1.4*lab_sc, dy:1.4*lab_sc, ac:"HistogramSettings", type:"Settings"});
 			}
 		}
 		else{
-			lay.add_button({x:mar.left, y:yl, dx:lay.dx-mar.left-mar.right, dy:tick_si, type:"x-tick"});
-			yl += tick_si+0.3;
-			lay.add_button({x:0, y:yl, dx:lay.dx, dy:0.8, mar:mar, x_si:si_histo_label, type:"x-tick-label", ac:"X Tick"});
-			yl += 1;
+			lay.add_button({x:mar.left, y:yl, dx:lay.dx-mar.left-mar.right, dy:tick_si*lab_sc, type:"x-tick"});
+			yl += (tick_si+0.3)*lab_sc;
+			lay.add_button({x:0, y:yl, dx:lay.dx, dy:0.8*lab_sc, mar:mar, x_si:si_histo_label*lab_sc, type:"x-tick-label", ac:"X Tick"});
+			yl += 1*lab_sc;
 			
-			let xz = lay.dx-4, yz = lay.dy-1.7, f= 0.8;
-			lay.add_button({x:xz, y:yz+0.15, dx:1.8*f, dy:2*f, ac:"ZoomInGraph", type:"ZoomIn"});
-
-			lay.add_button({x:xz+2*f, y:yz+0.15, dx:1.8*f, dy:2*f, ac:"ZoomOutGraph", type:"ZoomOut"});
+			let xz = lay.dx-4*lab_sc, yz = lay.dy-1.7*lab_sc, f = 0.8*lab_sc;
+			
+			lay.add_button({x:xz, y:yz+0.1*lab_sc, dx:1.8*f, dy:2*f, ac:"ZoomInGraph", type:"ZoomIn"});
+			lay.add_button({x:xz+2*f, y:yz+0.1*lab_sc, dx:1.8*f, dy:2*f, ac:"ZoomOutGraph", type:"ZoomOut"});
 			
 			if(this.variety == "Distribution"){
-				lay.add_button({x:mar.left, y:yz+0.2, dx:1.4, dy:1.4, ac:"GraphSettings", type:"Settings"});
+				lay.add_button({x:mar.left, y:yz+0.2*lab_sc, dx:1.4*lab_sc, dy:1.4*lab_sc, ac:"GraphSettings", type:"Settings"});
 				if(tab_name() == "Inference" && subsubtab_name() == "Parameters"){
-					lay.add_button({x:mar.left+2, y:yz+0.2, dx:1.4, dy:1.4, ac:"BayesFactor", type:"BayesFactor"});
+					lay.add_button({x:mar.left+2*lab_sc, y:yz+0.2*lab_sc, dx:1.4*lab_sc, dy:1.4*lab_sc, ac:"BayesFactor", type:"BayesFactor"});
 				}
 			}
 			
 			if(this.variety == "Trace"){
-				lay.add_button({x:mar.left, y:yz, dx:1.4, dy:1.4, ac:"TraceSettings", type:"Settings"});
+				lay.add_button({x:mar.left, y:yz, dx:1.4*lab_sc, dy:1.4*lab_sc, ac:"TraceSettings", type:"Settings"});
 			}
 			
 			if(this.variety == "Scatter"){
-				lay.add_button({x:mar.left-2.4, y:yz, dx:1.4, dy:1.4, ac:"ScatterSettings", type:"Settings"});
+				lay.add_button({x:mar.left-2.4*lab_sc, y:yz, dx:1.4*lab_sc, dy:1.4*lab_sc, ac:"ScatterSettings", type:"Settings"});
 			}
 		}
 		
-		lay.add_button({te:this.op.x_label, x:mar.left, y:lay.dy-si_graph_label-0.21, dx:lay.dx-mar.left-mar.right, dy:si_graph_label+0.1, mar:mar, param:this.op.x_param, italic:this.op.italic, type:"x-label"});
+		lay.add_button({te:this.op.x_label, x:mar.left, y:lay.dy-(si_graph_label+0.21)*lab_sc, dx:lay.dx-mar.left-mar.right, dy:(si_graph_label+0.1)*lab_sc, mar:mar, param:this.op.x_param, italic:this.op.italic, type:"x-label"});
 		
 		lay.add_button({x:mar.left, y:0, dx:0, dy:lay.dy-mar.bottom, param:this.op.param, italic:this.op.italic, type:"y-axis"});
 		
@@ -2028,19 +2028,19 @@ class Graph
 		let y_param = lay.op.y_param;
 	
 		if(y_lab){
-			let xl = 1;
-			lay.add_button({x:xl, y:0, dx:mar.left-1.5, dy:lay.dy-mar.bottom+yaxisgap, mar:mar, y_lab:y_lab, y_hor:y_hor, y_param:y_param, y_si:lay.op.y_si, type:"y-tick-label"});
-			xl += 1;
+			let xl = 1*lab_sc;
+			lay.add_button({x:xl, y:0, dx:mar.left-1.5*lab_sc, dy:lay.dy-mar.bottom+yaxisgap*lab_sc, mar:mar, y_lab:y_lab, y_hor:y_hor, y_param:y_param, y_si:lay.op.y_si, type:"y-tick-label"});
+			xl += 1*lab_sc;
 		}
 		else{
-			let xl = mar.left-0.2-this.tick.wmax;
-			xl -= tick_si;
-			lay.add_button({x:mar.left-tick_si, y:mar.top, dx:tick_si, dy:lay.dy-mar.top-mar.bottom, type:"y-tick"});
-			lay.add_button({x:xl, y:0, dx:this.tick.wmax, dy:lay.dy-mar.bottom+yaxisgap, mar:mar, y_si:si_histo_label, type:"y-tick-label", ac:"Y Tick"});
-			xl -= si_graph_label+0.4;
+			let xl = mar.left-0.2*lab_sc-this.tick.wmax;
+			xl -= tick_si*lab_sc;
+			lay.add_button({x:mar.left-tick_si*lab_sc, y:mar.top, dx:tick_si*lab_sc, dy:lay.dy-mar.top-mar.bottom, type:"y-tick"});
+			lay.add_button({x:xl, y:0, dx:this.tick.wmax, dy:lay.dy-mar.bottom+yaxisgap*lab_sc, mar:mar, y_si:si_histo_label*lab_sc, type:"y-tick-label", ac:"Y Tick"});
+			xl -= (si_graph_label+0.4)*lab_sc;
 		}
 		
-		lay.add_button({te:this.op.y_label, x:0, y:mar.top, dx:si_graph_label+0.2, dy:lay.dy-mar.top-mar.bottom, mar:mar, param:this.op.y_param, italic:this.op.italic, type:"y-label"});
+		lay.add_button({te:this.op.y_label, x:0, y:mar.top, dx:(si_graph_label+0.2)*lab_sc, dy:lay.dy-mar.top-mar.bottom, mar:mar, param:this.op.y_param, italic:this.op.italic, type:"y-label"});
 	}
 	
 	
@@ -2052,11 +2052,11 @@ class Graph
 		lay.add_button({x:mar.left, y:lay.dy-mar.bottom, dx:lay.dx-mar.left, dy:0, type:"x-axis"});
 		
 		let yl = lay.dy-mar.bottom;
-		lay.add_button({x:mar.left, y:yl, dx:lay.dx-mar.left-mar.right, dy:tick_si, type:"x-tick"});
-		yl += tick_si+0.3;
-		lay.add_button({x:0, y:yl, dx:lay.dx, dy:0.8, mar:mar, x_si:si_histo_label, type:"x-tick-label", ac:"X Tick"});
+		lay.add_button({x:mar.left, y:yl, dx:lay.dx-mar.left-mar.right, dy:tick_si*lab_sc, type:"x-tick"});
+		yl += (tick_si+0.3)*lab_sc;
+		lay.add_button({x:0, y:yl, dx:lay.dx, dy:0.8, mar:mar, x_si:si_histo_label*lab_sc, type:"x-tick-label", ac:"X Tick"});
 		yl += 1;
-		lay.add_button({te:this.op.x_label, x:mar.left, y:yl, dx:lay.dx-mar.left-mar.right, dy:si_graph_label+0.1, mar:mar, param:this.op.x_paramr, italic:this.op.italic, type:"x-label"});
+		lay.add_button({te:this.op.x_label, x:mar.left, y:yl, dx:lay.dx-mar.left-mar.right, dy:(si_graph_label+0.1)*lab_sc, mar:mar, param:this.op.x_paramr, italic:this.op.italic, type:"x-label"});
 		
 		let xz = lay.dx-6, yz = lay.dy-1.7, f= 0.8;
 		lay.add_button({x:xz, y:yz, dx:1.8*f, dy:2*f, ac:"ZoomInTimeline", type:"ZoomIn"});
@@ -2363,8 +2363,8 @@ class Graph
 		let anim = this.animation;
 
 		if(timepoint && anim.playing == false){
-			let si = 1.2;
-			lay.add_button({te:"t="+precision(timepoint[anim.playframe],4), x:lay.dx/2-3, y:0.3, dx:6, dy:si, type:"CenterText", font:get_font(si)}); 
+			let si = 1.2*lab_sc;
+			lay.add_button({te:"t = "+precision(timepoint[anim.playframe],4), x:lay.dx/2-3, y:0.3, dx:6, dy:si, type:"CenterText", font:get_font(si)}); 
 		}
 	}
 
@@ -2609,6 +2609,14 @@ class Graph
 	}
 	
 	
+	/// Scales the margins (for figure plots)
+	scale_mar(mar)
+	{
+		mar.left *= lab_sc; mar.right *= lab_sc;
+		mar.top *= lab_sc; mar.bottom *= lab_sc;
+	}
+	
+	
 	/// Creates the graph by adding layers for the content and axes
 	create(x,y,w,h,lay) 
 	{
@@ -2629,13 +2637,16 @@ class Graph
 			}
 		}
 		if(this.op.diag_not_pos){ warn = "Expected not shown due to lack of memory";}
-		
+	
 		switch(vari){
 		case "Line plot":
 			{
-				let mar = copy(graph_mar); mar.left += this.tick.wmax;
+				let mar = copy(graph_mar); 
+				this.scale_mar(mar);
+				mar.left += this.tick.wmax;
 				
 				this.extra_flag = true;
+
 				add_layer("GraphContent",lay.x+x+mar.left,lay.y+y+mar.top,w-mar.right-mar.left+GRAPH_EXTRA,h-mar.top-mar.bottom,{});
 		
 				add_layer("Axes",lay.x+x,lay.y+y,w,h,{mar:mar});
@@ -2644,7 +2655,7 @@ class Graph
 			
 		case "Scatter plot":
 			{
-				let mar = copy(graph_mar); mar.left += this.tick.wmax;
+				let mar = copy(graph_mar); this.scale_mar(mar); mar.left += this.tick.wmax;
 			
 				add_layer("GraphContent",lay.x+x+mar.left,lay.y+y+mar.top,w-mar.right-mar.left,h-mar.top-mar.bottom,{});
 		
@@ -2698,6 +2709,8 @@ class Graph
 		case "Individual plot": case "TransTree plot": case "PhyloTree plot":
 			{
 				let mar = { right:2, left:2, top:0, bottom:3.3};
+				this.scale_mar(mar);
+					
 				let left_shift = 0;
 				if(vari == "TransTree plot" || vari == "PhyloTree plot"){
 					let fo = get_font(si_transtree);
@@ -2726,7 +2739,7 @@ class Graph
 			
 		case "Histogram plot": case "HistoAnim plot":
 			{
-				let mar = copy(graph_mar); mar.left += this.tick.wmax;
+				let mar = copy(graph_mar); this.scale_mar(mar); mar.left += this.tick.wmax;
 			
 				let x_param = this.op.x_param;
 				
@@ -2756,9 +2769,10 @@ class Graph
 				let lab_info = this.get_axis_label_info(lab,"x",w-mar.right-mar.left,mar,x_param);
 				let x_label = lab_info.label;
 				let x_label_vert = lab_info.turn;
+				
 				let x_si = lab_info.si;
-				if(x_label_vert == true) mar.bottom = 2.5+lab_info.wimax;
-				else mar.bottom = 3.5;
+				if(x_label_vert == true) mar.bottom = 2.5*lab_sc+lab_info.wimax;
+				else mar.bottom = 3.5*lab_sc;
 			
 				add_layer("GraphContent",lay.x+x+mar.left,lay.y+y+mar.top,w-mar.right-mar.left,h-mar.top-mar.bottom,{});
 		
@@ -2777,23 +2791,23 @@ class Graph
 				if(vari == "MatrixAnim plot") h -= 4;
 			
 				let mar = { right:2, left:3.3, top:2, bottom:3.3};
+				this.scale_mar(mar);
 			
 				if(this.data.length != 1) error("Data not right");
 				let da = this.data[0];
 				if(da.type != "Matrix" && da.type != "Correlation") error("Data not right"); 
 				
-				//let x_param = this.op.x_param;
 				let x_param = da.x_param;
 				
 				let lab_info = this.get_axis_label_info(da.xlab,"x",w-mar.right-mar.left,mar,x_param);
 	
 				let x_label = lab_info.label;
 				let x_label_vert = lab_info.turn;
-				let x_si = lab_info.si;
-				if(x_label_vert == true) mar.bottom = 2.5+lab_info.wimax;
-				else mar.bottom = 3.5;
 				
-				//let y_param = this.op.y_param;
+				let x_si = lab_info.si;
+				if(x_label_vert == true) mar.bottom = 2.5*lab_sc+lab_info.wimax;
+				else mar.bottom = 3.5*lab_sc;
+				
 				let y_param = da.y_param;
 						
 				lab_info = this.get_axis_label_info(da.ylab,"y",h-mar.top-mar.bottom,mar,y_param);
@@ -2801,8 +2815,8 @@ class Graph
 				let y_label_hor = lab_info.turn;
 				let y_si = lab_info.si;
 			
-				if(y_label_hor) mar.left = 2+lab_info.wimax;
-				else mar.left = 3;
+				if(y_label_hor) mar.left = 2*lab_sc+lab_info.wimax;
+				else mar.left = 3*lab_sc;
 					
 				add_layer("GraphContent",lay.x+x+mar.left,lay.y+y+mar.top,w-mar.right-mar.left,h-mar.top-mar.bottom,{});
 
@@ -2832,7 +2846,7 @@ class Graph
 		if(warn != ""){
 			let yy = lay.y+y-1; if(yy < 3.7) yy = 3.7;
 			if(warn_upper) yy = 1.8;
-			add_layer("GraphWarn",lay.x+x,yy,w,si_graph_label+0.1,{warn:warn});
+			add_layer("GraphWarn",lay.x+x,yy,w,(si_graph_label+0.1)*lab_sc,{warn:warn});
 		}	
 	}
 	
@@ -2840,7 +2854,7 @@ class Graph
 	/// Works out how to fit labels around graph
 	get_axis_label_info(lab,dir,room,mar,param)
 	{
-		let si = si_histo_label;
+		let si = si_histo_label*lab_sc;
 		let fo = get_font(si);
 		let ra = this.range;
 		
@@ -2981,12 +2995,19 @@ class Graph
 			}
 		}
 
-		let outcant = this.trim_image(outcv,outcan);
+		let fix_ratio = false;
+		if(filename == "MAKEFIG") fix_ratio = true;
+		
+		let outcant = this.trim_image(outcv,outcan,fix_ratio);
 		
 		inter.export_image = false;
 		
 		inter.printing = false;
 		generate_screen();
+		
+		if(make_multi_fig && filename == "MAKEFIG"){
+			return outcant;
+		}
 		
 		if(filename){
 			save_image(outcant,filename);
@@ -2998,7 +3019,7 @@ class Graph
 	
 	
 	/// Trims an image so there is a consistent white space
-	trim_image(outcv,outcan)
+	trim_image(outcv,outcan,fix_ratio)
 	{
 		let w = outcan.width;
 		let h = outcan.height;
@@ -3059,15 +3080,36 @@ class Graph
 			}
 		}
 		
-		let mar = 50;
+		let mar = Math.floor(0.02*w);
+		
+		if(fix_ratio) mar = Math.floor(0.08*w);
+				
 		xmin -= mar; if(xmin < 0) xmin = 0;
 		xmax += mar; if(xmax > w) xmax = w;
 		ymin -= mar; if(ymin < 0) ymin = 0;
 		ymax += mar; if(ymax > h) ymax = h;
 		
+		if(fix_ratio){
+			let r_target = 1.3;
+			let r = (xmax-xmin)/(ymax-ymin);
+			
+			if(r > r_target){
+				let hnew = (xmax-xmin)/r_target;
+				let d = hnew-(ymax-ymin);
+				ymin -= d/2; if(ymin < 0) ymin = 0;
+				ymax += d/2; if(ymax > h) ymax = h;
+			}
+			else{
+				let wnew = (ymax-ymin)*r_target;
+				let d = wnew-(xmax-xmin);
+				xmin -= d/2; if(xmin < 0) xmin = 0;
+				xmax += d/2; if(xmax > w) xmax = w;
+			}
+		}
+		
 		let wt = xmax-xmin;
 		let ht = ymax-ymin;
-		
+	
 		let outcant = document.createElement('canvas');
 		outcant.width = wt;
 		outcant.height = ht;
@@ -3205,8 +3247,8 @@ class Graph
 	}
 
 	
-	/// Exports a figure
-	export_figure(filename)
+	/// Exports a manual figure
+	export_manual_figure(filename)
 	{
 		print_scale_factor = image_scale_factor;                        // Increase is screen size for print
 		print_line_factor = image_scale_factor; 
@@ -3353,3 +3395,4 @@ function reset_graph()
 	inter.graph.init = undefined;
 	generate_screen();
 }
+

@@ -413,6 +413,33 @@ double Proposal::param_resample(PV &param_val, State &state, bool mbp, bool ie_s
 }
 
 
+/// Directly updates a parameter
+void Proposal::param_direct_update(double val, PV &param_val, State &state)
+{
+	state.popcomb_store.clear();
+	
+	auto &value = param_val.value;
+	
+	state.popcomb_store.clear();
+	
+	if(N != 1) emsg("Benoulli should only be one variable");
+		
+	auto j = param_list[0];
+	param_val.value_change(j);
+	const auto &pv = model.param_vec[j];
+			
+	value[j] = val;
+			
+	model.precalc_eqn.calculate(pv.set_param_spec_precalc,param_val,true);	
+	
+	if(dependent.size() != 0) emsg("Should not have any dependent");
+	
+	model.precalc_eqn.calculate(spec_precalc_after,param_val,true);
+	
+	state.pop_recalc(pop_change_info);
+}
+
+
 /// Updates any individual effects associated with proposal 
 Result Proposal::update_prop_ie(double ratio, State &state)
 {
@@ -1002,12 +1029,18 @@ double Proposal::set_prop_prob()
 			
 			return pr;
 		}
-		
+	
+	case DIRECT_SAMPLE_PROP: return 0.5;
+	
 	case PARAM_PROP: case LOG_PARAM_PROP: 
 	case MBP_PROP: case LOG_MBP_PROP: 
 	case DET_PARAM_PROP: case DET_LOG_PARAM_PROP: 
-		if(param_list.size() > 1) return 1; // Highly correlated variables are sampled more often
-		if(model.param_vec[param_list[0]].strictly_positive) return 0.25; 
+		{
+			if(param_list.size() > 1) return 1; // Highly correlated variables are sampled more often
+			const auto &pv = model.param_vec[param_list[0]];
+			if(pv.direct_sample_ref != UNSET)  return 0.1;
+			if(pv.strictly_positive) return 0.25; 
+		}
 		return 0.5;
 		
 	case BERNOULLI_PROP: return 0.5;
@@ -1030,6 +1063,7 @@ double Proposal::set_prop_prob()
 	case POP_SINGLE_LOCAL_PROP: return 0.5;
 	case POP_ADD_REM_LOCAL_PROP: return 0.5;
 	case IND_LOCAL_PROP: return 0.1;
+	case IND_EVENT_TIME_PROP: return 0.5;
 	default: break;
 	}
 	return 1;
@@ -1040,7 +1074,8 @@ double Proposal::set_prop_prob()
 bool Proposal::prop_info_on() const
 {
 	switch(type){
-	case PARAM_PROP: case LOG_PARAM_PROP: case BERNOULLI_PROP:
+	case PARAM_PROP: case DIRECT_SAMPLE_PROP:
+	case LOG_PARAM_PROP: case BERNOULLI_PROP:
 	case DET_PARAM_PROP: case DET_LOG_PARAM_PROP: case DET_BERNOULLI_PROP:
 	case MBP_PROP: case LOG_MBP_PROP: case MBP_BERNOULLI_PROP: 
 	case MBPII_PROP: 
@@ -1053,7 +1088,7 @@ bool Proposal::prop_info_on() const
 	case POP_IC_LOCAL_PROP: case POP_END_LOCAL_PROP:
 	case POP_SINGLE_LOCAL_PROP: case POP_IC_PROP: case POP_IC_SWAP_PROP:
 	case TRANS_TREE_MUT_LOCAL_PROP:
-	case IND_EVENT_TIME_PROP: case IND_MULTI_EVENT_PROP: case IND_EVENT_ALL_PROP: 
+	case IND_EVENT_TIME_PROP: case IND_EVENT_RESAMPLE_PROP: case IND_MULTI_EVENT_PROP: case IND_EVENT_ALL_PROP: 
 	case IND_OBS_RESIM_PROP:
 	case IND_OBS_SAMP_PROP: case IND_OBS_RESIM_SINGLE_PROP:
 		return true;
@@ -1079,6 +1114,9 @@ PropInfo Proposal::get_prop_info() const
 		}
 		break;
 
+	case DIRECT_SAMPLE_PROP:
+		break;
+		
 	case MBPII_PROP:
 	case MBP_IC_POPTOTAL_PROP: case MBP_IC_RESAMP_PROP:
 	case DET_IC_POPTOTAL_PROP: case DET_IC_RESAMP_PROP:
@@ -1154,6 +1192,9 @@ PropInfo Proposal::get_prop_info() const
 			}
 		}
 		break;
+	
+	case IND_EVENT_RESAMPLE_PROP: 
+		break;
 		
 	case IND_EVENT_TIME_PROP: case IND_MULTI_EVENT_PROP: 
 	case IND_EVENT_ALL_PROP: 
@@ -1199,6 +1240,9 @@ void Proposal::set_prop_info(const PropInfo &pi)
 		}
 		break;
 
+ case DIRECT_SAMPLE_PROP:
+		break;
+	
 	case MBPII_PROP:
 	case MBP_IC_POPTOTAL_PROP: case MBP_IC_RESAMP_PROP:
 	case DET_IC_POPTOTAL_PROP: case DET_IC_RESAMP_PROP:
@@ -1274,6 +1318,9 @@ void Proposal::set_prop_info(const PropInfo &pi)
 			}
 		}
 		break;
+	
+	case IND_EVENT_RESAMPLE_PROP: 
+		break;
 		
 	case IND_EVENT_TIME_PROP: case IND_MULTI_EVENT_PROP: 
 	case IND_EVENT_ALL_PROP: 
@@ -1315,7 +1362,8 @@ vector <unsigned int> Proposal::get_prop_id() const
 	vector <unsigned int> id;
 	
 	switch(type){
-	case PARAM_PROP: case LOG_PARAM_PROP: case BERNOULLI_PROP: 
+	case PARAM_PROP: case DIRECT_SAMPLE_PROP:
+	case LOG_PARAM_PROP: case BERNOULLI_PROP: 
 	case DET_PARAM_PROP: case DET_LOG_PARAM_PROP: case DET_BERNOULLI_PROP: 
 	case MBP_PROP: case LOG_MBP_PROP: case MBP_BERNOULLI_PROP:
 		for(auto th : param_list) id.push_back(th);
@@ -1380,7 +1428,7 @@ vector <unsigned int> Proposal::get_prop_id() const
 	case TRANS_TREE_MUT_LOCAL_PROP:
 		break;
 		
-	case IND_EVENT_TIME_PROP: case IND_MULTI_EVENT_PROP: 
+	case IND_EVENT_TIME_PROP: case IND_EVENT_RESAMPLE_PROP: case IND_MULTI_EVENT_PROP: 
 	case IND_EVENT_ALL_PROP: 
 		id.push_back(p_prop);
 		break;
@@ -1523,3 +1571,26 @@ void Proposal::conv_exp_fe_ie()
 		else i++;
 	}
 }
+
+
+/// Gets the possible time range for an event
+void Proposal::get_tminmax(double &tmin, double &tmax, unsigned int e, const vector <Event> &event, const Species &sp) const
+{
+	const auto &ev = event[e];
+	
+	if(ev.c_after == UNSET) tmin = event[e-1].tdiv;
+	else{
+		auto e_before = get_event_before(e,event);
+		if(e_before != UNSET) tmin = event[e_before].tdiv;
+	}
+	
+	if(e == 0){
+		if(event.size() > 1) tmax = event[1].tdiv;
+		if(sp.tra_gl[ev.tr_gl].variety != SOURCE_TRANS) emsg("Should be source trans");
+	}
+	else{	
+		auto e_after = get_event_after(e,event);
+		if(e_after != UNSET) tmax = event[e_after].tdiv;
+	}
+}
+

@@ -1,0 +1,311 @@
+// ssh gaia.bioss.ac.uk  
+// cd "/c/BICI/BICI_v0.9_windows"
+ valgrind --exit-on-first-error=yes --error-exitcode=1 --leak-check=yes -s  ./bici-para Execute/init.bici inf
+ 
+This is used to store scripts currently running
+
+TESTING
+./bici-core.exe Execute/init.bici inf
+./bici-core.exe Execute/init.bici sim
+
+// GENTIC DATA MODELS
+SI_TT
+./bici-core.exe Execute/SI_TT.bici tornado Execute/tor_SI_TT_trans.txt
+./bici-core.exe Execute/SI_TT.bici scan Execute/scan_f_SI_TT_trans.txt
+
+
+./bici-core.exe Execute/SI_TT_tornado_trans/run/Run_1.bici inf
+
+SI_pop
+./bici-core.exe Execute/SI_pop.bici tornado Execute/tor_pop_data.txt
+./bici-core.exe Execute/SI_pop.bici scan Execute/scan_beta_pop_data.txt
+
+SI_ind
+./bici-core.exe Execute/SI_ind.bici tornado Execute/tor_ind_data_trans.txt
+./bici-core.exe Execute/SI_ind.bici tornado Execute/tor_ind_data_trans_frac.txt
+./bici-core.exe Execute/SI_ind.bici scan Execute/scan_beta_ind_data_trans.txt
+./bici-core.exe Execute/SI_ind.bici scan Execute/scan_beta_ind_data_trans_frac.txt
+
+SIR_pop
+./bici-core.exe Execute/SIR_pop.bici tornado Execute/tor_pop_data.txt
+./bici-core.exe Execute/SIR_pop.bici scan Execute/scan_beta_pop_data.txt
+./bici-core.exe Execute/SIR_pop.bici scan Execute/scan_m_pop_data.txt
+
+SIR_ind
+./bici-core.exe Execute/SIR_ind.bici tornado Execute/tor_ind_data_SIR_trans.txt
+./bici-core.exe Execute/SIR_ind.bici tornado Execute/tor_ind_data_SIR_trans_frac.txt
+./bici-core.exe Execute/SIR_ind.bici tornado Execute/tor_ind_data_SIR_comp.txt
+./bici-core.exe Execute/SIR_ind.bici scan Execute/scan_beta_ind_data_SIR_trans.txt
+./bici-core.exe Execute/SIR_ind.bici scan Execute/scan_f_ind_data_SIR_trans_frac.txt
+
+
+EX1-5
+./bici-core.exe Execute/EX1-5.bici tornado Execute/tor_ind_data_SIR_trans.txt
+./bici-core.exe Execute/EX1-5.bici tornado Execute/tor_ind_data_SIR_trans_frac.txt
+./bici-core.exe Execute/EX1-5.bici tornado Execute/tor_ind_data_SIR_comp.txt
+./bici-core.exe Execute/EX1-5.bici scan Execute/scan_beta_ind_data_SIR_trans.txt
+./bici-core.exe Execute/EX1-5.bici scan Execute/scan_f_ind_data_SIR_trans_frac.txt
+
+EX1-6
+./bici-core.exe Execute/EX1-6.bici tornado Execute/tor_ind_data_SEIR_trans.txt
+./bici-core.exe Execute/EX1-6.bici tornado Execute/tor_ind_data_SEIR_comp.txt
+
+CE1-1
+./bici-core.exe Execute/CE1-1.bici tornado Execute/tor_pop_data.txt
+./bici-core.exe Execute/CE1-1.bici scan Execute/scan_beta_pop_data.txt
+
+SI_ind
+./bici-core.exe Execute/SI_ind.bici tornado Execute/tor_ind_data_trans.txt
+
+./bici-core.exe Execute/SI_ind.bici tornado Execute/tor_ind_data_trans_frac.txt
+./bici-core.exe Execute/SI_ind.bici scan Execute/scan_beta_ind_data_trans.txt
+./bici-core.exe Execute/SI_ind.bici scan Execute/scan_beta_ind_data_trans_frac.txt
+
+
+
+
+
+./bici-core.exe Execute/EX1-6_tornado_comp/run/Run_1.bici inf
+
+
+
+
+
+
+
+
+
+
+
+
+// tar -xzf foo.tgz
+
+./bici-core.exe Execute/SIR_force.bici tornado Execute/genetic_data.txt 
+
+./bici-core.exe Execute/SIR_force.bici scan Execute/scan_beta_genetic_data.txt 
+
+./bici-core.exe Execute/SI.bici tornado Execute/tor_data.txt
+
+./bici-core.exe Execute/SIR.bici tornado Execute/tor_data.txt
+
+./bici-core.exe Execute/SIR.bici scan Execute/scan_beta_data.txt
+
+./bici-core.exe Execute/SIR.bici scan Execute/scan_beta_gen_data.txt
+
+./bici-core.exe Execute/SI.bici scan Execute/scan_beta.txt
+
+
+
+
+// model SIR_force.bici
+./bici-core.exe Execute/SIR_force.bici tornado:'n=10 para=false stop-extinction="S->I"' 'ic' 'trans-data name="Infections" trans="S->I:1"' 'waifw-data name="WAIFW data"'
+
+./bici-core.exe Execute/SIR_force.bici tornado:'n=10 para=false stop-extinction="S->I"' Execute/genetic_data.txt 
+
+
+./bici-core.exe Execute/SIR_force.bici tornado:'n=10 para=false stop-extinction="S->I"' 'ic' 'trans-data name="Infections" trans="S->I:1"' 'genetic-data name="Genetic data" type="matrix" mut-rate="<<m|1|uniform(0,10)>>" seq-var="<<s|1|uniform(0,10)>>" data-times="Infections"' 'waifw-data name="WAIFW data"'
+
+run Execute/SIR_force.bici tornado:'n=10 para=false stop-extinction="S->I"' 'ic' 'trans-data name="Infections" trans="S->I:1"' 'genetic-data name="Genetic data" type="matrix" mut-rate="<<m|1|uniform(0,10)>>" seq-var="<<s|1|uniform(0,10)>>" data-times="Infections"' 'waifw-data name="WAIFW data"'
+
+./bici-core.exe Execute/SIR_force.bici  scan:'$f range=0,1 n=10' 'ic' 'trans-data name="Infections" trans="S->I:<<f|$f|uniform(0,1)>>"' 'waifw-data name="WAIFW data"'
+
+./bici-core.exe Execute/SIR_force_tornado/run/Run_1.bici inf
+
+
+
+
+ 
+
+
+
+
+./bici-core.exe Execute/init.bici sim
+
+./bici-core.exe Execute/init.bici scan:'$dt range=5,100 n=5' 'ic' 'pop-data name="pop" filter="DS=file" dt=$dt error="poisson"'
+
+run Execute/init.bici scan-res:'dt'
+
+./bici-core.exe Execute/init.bici sim 
+
+./bici-core.exe Execute/init.bici data-show 
+
+./bici-core.exe Execute/init.bici data-del 
+
+./bici-core.exe Execute/init.bici scan:'$dt range="5,100" n=20 stop-extinction="S->I" para=false' 'ic' 'pop-data name="pop" filter="DS=file" dt=$dt error="poisson"'
+
+
+./bici-core.exe Execute/init.bici scan:'$dt range="5,100" n=5 stop-extinction="S->I" para=false' 'ic' 'pop-data name="pop" filter="DS=file" dt=$dt error="poisson"'
+
+
+
+./bici-core.exe Execute/init.bici data-sim 'test-data name="Test results" comp="I[Se:<<See|0.4|uniform(0,1)>>]" Sp="<<Sp|0.4|uniform(0,1)>>" dt="10" '
+
+./bici-core.exe Execute/init.bici  data-sim 'pop-data name="Infected population" filter="DS=I:<<fr|0.4|uniform(0,1)>>" error="normal:10%"'
+
+./bici-core.exe file.bici data-sim 'pop-trans-data name="Male infections" trans="S->I" filter="Sex=M" dt=10 '
+
+./bici-core.exe Execute/init.bici data-sim 'pop-data name="Infected population" filter="DS=I:<<fr|0.4|uniform(0,1)>>" error="normal:10%" dt=10 '
+
+./bici-core.exe Execute/init.bici data-sim 'pop-trans-data name="Male infections" trans="S->I:<<fre|0.4|uniform(0,1)>>" filter="Sex=M:<<gr|0.4|uniform(0,1)>>" dt=10 '
+
+./bici-core.exe file.bici data-sim 'pop-trans-data name="Male infections" trans="S->I" filter="M" '
+
+./bici-core.exe Execute/init.bici data-sim 'trans-data name="Male infections3" trans="S->I:<<aa|1|uniform(01)>>" filter="Sex=M"'
+
+./bici-core.exe Execute/init.bici data-sim 'trans-data name="Male infections3" trans="S->I" filter="Sex=M:<<f|1|uniform(0,1)>>"'
+
+./bici-core.exe Execute/init.bici data-sim 'genetic-data name="Genetic data" type="matrix" mut-rate="<<m|1|uniform(0,10)>>" seq-var="<<s|1|uniform(0,10)>>" dt=10'
+run Execute/init.bici data-sim 'genetic-data name="Genetic data" type="matrix" mut-rate="m|1|uniform(0,10)" seq-var="2" dt=10'
+
+
+./bici-core.exe Execute/init.bici data-sim 'genetic-data name="Genetic data" type="matrix" mut-rate="1.3" seq-var="2" dt=10'
+
+./bici-core.exe Execute/init.bici tornado:'n=5 para=false' 'ic' 'trans-data name="Infections" trans="S->I"' 'genetic-data name="Genetic data" type="matrix" mut-rate="1" seq-var="2" data-times="Infections"' 'waifw-data name="WAIFW data"'
+
+
+
+./bici-core.exe Execute/init.bici tornado:'n=5 para=false' 'ic' 'trans-data name="Infections" trans="S->I"' 'genetic-data name="Genetic data" type="matrix" mut-rate="1" seq-var="2" data-times="Infections"' 'waifw-data name="WAIFW data"'
+
+
+
+
+// ./bici-para Execute/init.bici scan:'\beta range=0.0005,0.002 n=5 log=true' 'ic' 'pop-data name="pop" filter="DS=file" dt=10 error="poisson"'
+
+// ./bici-core.exe Execute/init.bici scan:'\beta range=0.0005,0.002 n=5 log=true' 'ic' 'trans-data name="Infections" trans="S->I"' 'genetic-data name="Genetic data" type="matrix" mut-rate="1" seq-var="2" data-times="Infections"' 'waifw-data name="WAIFW data"'
+
+./bici-core.exe Execute/init.bici data-sim 'ic' 'trans-data name="Infections" trans="S->I"' 'genetic-data name="Genetic data" type="matrix" mut-rate="1" seq-var="2" data-times="Infections"' 'waifw-data name="WAIFW data"'
+
+
+
+
+./bici-core.exe Execute/init.bici data-sim 'forced-trans-ind-inf name="individuals" '
+
+// ./bici-core.exe Execute/init.bici scan:'\beta range=0.0005,0.002 n=4 log=false' 'ic' 'comp-data name="comp" frac=0.5 class="DS" dt="10"'
+// ./bici-core.exe Execute/init.bici scan:'$frac range=0.1,1 n=4' 'ic' 'comp-data name="comp" frac=$frac class="DS" dt="10"'
+
+./bici-core.exe Execute/init.bici scan:'\beta range=0.0005,0.002 n=4 log=false'  'ic'  'pop-data name="pop" filter="DS=file" dt=10 error="poisson"'
+
+
+./bici-core.exe Execute/init.bici -op=file2.bici sim 
+
+// ./bici-core.exe big2.bici sim
+// ./bici-core.exe Execute/init.bici inf
+
+//  ./bici-para -seed=3 Jamie2/scen-4-3.bici inf
+//  ./bici-core.exe -seed=3 Execute/scen-1-5.bici inf
+
+// nohup mpirun -n 16 ./bici-para -seed=3 Jamie2/scen-4-3.bici inf > qa1large.txt&
+// nohup mpirun -n 16 ./bici-para -seed=3 Jamie2/scen-1-5.bici inf > qb1large.txt&
+
+// mpirun -n 16 ./bici-para Jamie2/scen-1-5.bici inf
+// nohup mpirun -n 4 ./bici-para -seed=3 Jamie2/scen-4-3.bici inf > qa1.txt&
+// nohup mpirun -n 4 ./bici-para -seed=103 Jamie2/scen-4-3.bici inf > qa2.txt&
+// nohup mpirun -n 4 ./bici-para -seed=203 Jamie2/scen-4-3.bici inf > qa3.txt&
+// nohup mpirun -n 4 ./bici-para -seed=303 Jamie2/scen-4-3.bici inf > qa4.txt&
+// nohup mpirun -n 4 ./bici-para -seed=403 Jamie2/scen-4-3.bici inf > qa5.txt&
+// nohup mpirun -n 4 ./bici-para -seed=503 Jamie2/scen-4-3.bici inf > qa6.txt&
+// nohup mpirun -n 4 ./bici-para -seed=603 Jamie2/scen-4-3.bici inf > qa7.txt&
+// nohup mpirun -n 4 ./bici-para -seed=703 Jamie2/scen-4-3.bici inf > qa8.txt&
+
+// nohup mpirun -n 4 ./bici-para -seed=3 Jamie2/scen-1-5.bici inf > qb1new.txt&
+// nohup mpirun -n 4 ./bici-para -seed=103 Jamie2/scen-1-5.bici inf > qb2.txt&
+// nohup mpirun -n 4 ./bici-para -seed=203 Jamie2/scen-1-5.bici inf > qb3.txt&
+// nohup mpirun -n 4 ./bici-para -seed=303 Jamie2/scen-1-5.bici inf > qb4.txt&
+// nohup mpirun -n 4 ./bici-para -seed=403 Jamie2/scen-1-5.bici inf > qb5.txt&
+// nohup mpirun -n 4 ./bici-para -seed=503 Jamie2/scen-1-5.bici inf > qb6.txt&
+// nohup mpirun -n 4 ./bici-para -seed=603 Jamie2/scen-1-5.bici inf > qb7.txt&
+// nohup mpirun -n 4 ./bici-para -seed=703 Jamie2/scen-1-5.bici inf > qb8.txt&
+
+ valgrind  ./bici-para -seed=303 Execute/scen-1-5.bici inf
+
+ valgrind  
+ 
+ valgrind 
+ 
+// valgrind --exit-on-first-error=yes --error-exitcode=1 --leak-check=yes -s  ./bici-para -seed=203 Jamie2/scen-1-5.bici inf 
+
+// valgrind --exit-on-first-error=yes --error-exitcode=1 --leak-check=yes -s ./bici-para Execute/init.bici sim
+
+// mpirun -n 16  ./bici-para -seed=203 Jamie2/scen-4-3.bici inf
+
+// nohup mpirun -n 10 ./bici-para Execute/init.bici inf > op.txt&
+// mpirun -n 10 ./bici-para Execute/init.bici inf 
+// mpirun -n 1 ./bici-para file.bici sim
+// mpirun -n 1 ./bici-para Execute/init.bici sim
+// mpirun --output :raw -n 1 ./bici-para Execute/init.bici sim
+// mpirun -n 3 ./bici-para Execute/init.bici inf
+
+// mpirun -n 1 ./bici-para Examples/EX_A1.bici sim
+// mpirun -n 2 ./bici-para Execute/init.bici inf
+// mpirun -n 16 ./bici-para Jamie/scen-3-1.bici inf
+// mpirun -n 16 ./bici-para Execute/init.bici inf
+// mpirun -n 3 ./bici-para Grant/RealData_1000_DA_5000 inf
+// mpirun -n 3 ./bici-para Grant/RealData_2000_DA_5000 inf
+// mpirun -n 16 ./bici-para Jamie/scen-5-1.bici inf
+// nohup mpirun -n 16 ./bici-para Jamie/scen-1-1b.bici inf > big2.txt&
+// mpirun -n 10 ./bici-para Execute/init.bici inf
+// ./bici-para Geno/SI_catbad_g1.0.bici inf > q1&
+// ./bici-para Geno/farm_f1.0.bici inf > q1&
+// ./bici-para Geno/SI_catbad_m1.bici inf > y1&
+
+// ./bici-core Execute/init.bici inf
+
+// valgrind --exit-on-first-error=yes --error-exitcode=1 --leak-check=yes -s ./bici-para Execute/init.bici sim
+
+// valgrind --exit-on-first-error=yes --error-exitcode=1 --leak-check=yes -s ./bici-core init.bici inf
+// valgrind --exit-on-first-error=yes --error-exitcode=1 --leak-check=yes -s ./bici-para Execute/init.bici inf
+
+// valgrind --exit-on-first-error=yes --error-exitcode=1 --leak-check=yes -s ./bici-para Execute/init.bici post-sim
+
+// ./bici-para Execute/year_varying.bici ext 26000
+// inference start=0 end=1094 timestep=1 update=25000 algorithm="PAS-MCMC" npart=10 gen-percent=1
+
+// nohup mpirun -n 16 ./bici-para Jamie/scen-1-1.bici inf > ddddd.txt&
+// 06d_New_Inf_500.bici
+// nohup mpirun -n 16 ./bici-para Jamie/simp_model.bici inf > eeee.txt&
+// 06d_New_Inf_500.bici
+// ./bici-para Jamie/test.bici post-sim
+// ./bici-para Jamie/testped2.bici post-sim
+// valgrind --exit-on-first-error=yes --error-exitcode=1 --leak-check=yes -s  ./bici-para Execute/init.bici inf
+// valgrind --exit-on-first-error=yes --error-exitcode=1 --leak-check=yes -s  ./bici-para Execute/init.bici sim
+// ./bici-para Jamie/temp4/scen-4-11.bici inf
+// mpirun -n 10 ./bici-para Jamie/temp4/scen-4-11.bici inf
+//  valgrind --exit-on-first-error=yes --error-exitcode=1 --leak-check=yes -s ./bici-para Execute/init.bici data-sim 'waifw-data name="WAIFW data"'
+
+
+// nohup valgrind --exit-on-first-error=yes --error-exitcode=1 --leak-check=yes -s ./bici-para Execute/mod13.bici inf > moddd13.txt
+
+// nohup gdb -ex=r ./bici-para  --args Execute/mod14.bici inf > moddd14.txt
+
+//nohup  mpirun -n 10  ./bici-para Execute/mod10.bici inf >  modd10.txt&
+// mpirun -n 4  ./bici-para Execute/init.bici inf
+
+
+
+// When running in parallel then load mpi using: module load mpi/openmpi-x86_64
+
+// Test: valgrind --exit-on-first-error=yes --error-exitcode=1 --leak-check=yes -s ./bici-para Execute/init.bici sim
+// Test: valgrind --exit-on-first-error=yes --error-exitcode=1 --leak-check=yes -s ./bici-para Execute/init.bici inf
+// Test:  valgrind --exit-on-first-error=yes --error-exitcode=1 --leak-check=yes -s  ./bici-para simple_model.bici inf
+
+// Compiling for windows: .\make.bat from the directory D:\C_complier_BICI2.0\bin
+
+// 45541 lines of code (15/11/24)
+// 51000 lines of code (18/12/24)
+// 56000 lines of code (16/05/25)
+// 65634 lines of code (17/09/25)
+// 81002 lines of code (25/02/26)
+// 87660 lines of code (01/07/26)
+
+
+// <<< Population-based model >>>
+// ./bici-para Execute/init.bici tornado 'ic' 'pop-data name="pop" filter="DS=file" dt=10 error="poisson"'
+// ./bici-para Execute/init.bici scan:'\beta range=0.0005,0.002 n=20 log=false'  'ic' 'pop-data name="pop" filter="DS=file" dt=10 error="poisson"'
+// ./bici-core.exe Execute/init.bici scan:'\beta range=0.0005,0.002 n=4 log=false' 'ic' 'pop-data name="pop" filter="DS=file" dt=10 error="poisson"'
+// ./bici-core.exe Execute/init.bici scan:'\beta range=0.0005,0.002 n=4 log=false' 'ic' 'comp-data name="comp" frac=0.5 class="DS" dt="10"'
+// ./bici-core.exe Execute/init.bici scan:'$frac range=0.0005,0.002 n=4 log=false' 'ic' 'comp-data name="comp" frac=$frac class="DS" dt="10"'
+
+// <<< Individual-based model >>> 
+//./bici-para Execute/init.bici tornado 'ic' 'pop-data name="pop" filter="DS=file" dt=10 error="poisson"'
+// ./bici-para Execute/init.bici scan:'\beta'  'ic' 'pop-data name="pop" filter="DS=file" dt=10 error="poisson"'
+

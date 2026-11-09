@@ -3591,14 +3591,17 @@ void Input::exp_nm_convert()
 									list.push_back(k);
 								}
 							}
-								
+								//zz
 							if(time_vari == false){
 								tra.type = EXP_RATE_NM;
 								tra.dist_param[0].type = TRANS_NM_RATE;
 								for(auto k : list){
 									auto &trg = sp.tra_gl[k];
 									trg.type = EXP_RATE_NM;
+									trg.ev_type = NM_TRANS_EV;
 									trg.dist_param[0].type = TRANS_NM_RATE;
+									
+									model.eqn[trg.dist_param[0].eq_ref].type = TRANS_NM_RATE;
 									auto c = trg.i;
 									if(c != UNSET){
 										sp.comp_gl[c].tra_leave_group[trg.cl].markov = false;
@@ -3612,6 +3615,26 @@ void Input::exp_nm_convert()
 			}
 		}
 	}	
+}
+
+
+/// Converts from EXP_MEAN to EXP_MEAN_NM
+void Input::convert_exp_mean_nm()
+{
+	cout << "CONVERT EXP_MEAN" << endl;
+	for(auto p = 0u; p < model.species.size(); p++){
+		auto &sp = model.species[p];
+		for(auto cl = 0u; cl < sp.ncla; cl++){
+			auto &claa = sp.cla[cl];
+			for(auto tr = 0u; tr < claa.ntra; tr++){
+				auto &tra = claa.tra[tr];
+				if(tra.type == EXP_MEAN){
+					tra.type = EXP_MEAN_NM;
+					tra.dist_param[0].type = TRANS_NM_MEAN;
+				}
+			}			
+		}
+	}
 }
 
 
@@ -4167,7 +4190,8 @@ void Input::set_joint_param_event()
 					if(par.variety != CONST_PARAM && par.variety != DYNAMIC_PARAM){
 						auto th = par.get_param_vec(pref.index);  
 						
-						if(eq.param_linear(th)){	
+						//if(eq.param_linear(th)){	
+						if(false){
 							auto &pji = par_joint_info[th];
 							
 							if(pji.p == UNSET) pji.p = p;
@@ -6064,4 +6088,9 @@ void Input::check_infected_compartments()
 		}
 	}
 }
+
+
+  
+
+
 

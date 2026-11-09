@@ -43,7 +43,7 @@ double Equation::calculate_param_ti_fix(const vector <double> &precalc) const
 		const auto N = item.size();
 	
 		vector <double> num(N);
-		
+		 
 		for(auto j = 0u; j < N; j++){
 			const auto &it = item[j];
 			
@@ -99,6 +99,46 @@ double Equation::calculate_no_popcomb(unsigned int ti, const vector <double> &pr
 				case NUMERIC: num[j] = cval[it.num]; break;
 				case CONSTSPLINEREF: num[j] = spline[it.num].const_val[ti]; break;	
 				case TIME: num[j] = timepoint[ti]; break;
+				default: eqn_type_error(it.type,3); break;
+			}
+		}
+
+    regcalc[i] = calculate_operation(ca.op,num,calc_err);
+  }
+
+	if(calc_err != NO_ERROR) calc_error(calc_err,te_raw);
+	
+	return regcalc[C-1];
+}
+
+
+/// Calculates the value for an equation (but does not allow time)
+double Equation::calculate_no_time(const vector <double> &precalc) const 
+{
+	auto C = calcu.size();
+ 	vector <double> regcalc(C);
+
+	auto calc_err = NO_ERROR;
+
+  for(auto i = 0u; i < calcu.size(); i++){
+		const auto &ca = calcu[i];
+		
+		const auto &item = ca.item;
+		const auto N = item.size();
+		
+		vector <double> num(N);
+		
+		const auto &cval = constant.value;
+		
+		for(auto j = 0u; j < N; j++){
+			const auto &it = item[j];
+			
+			switch(it.type){
+				case ONE: num[j] = 1; break;
+				case ZERO: num[j] = 0; break;
+				case REG: num[j] = regcalc[it.num]; break;
+				case REG_PRECALC: num[j] = precalc[it.num]; break;
+				case NUMERIC: num[j] = cval[it.num]; break;
 				default: eqn_type_error(it.type,3); break;
 			}
 		}
@@ -224,6 +264,13 @@ double Equation::calculate_derive(unsigned int ti, const vector < vector <double
 double Equation::calculate_indfac(const Individual &ind, unsigned int ti, const vector <double> &popcomb, const vector <double> &precalc) const 
 {	
 	return indfac(ind)*calculate(ti,popcomb,precalc);
+}
+
+
+/// Calculates the value for an equation (including individual-based factor)
+double Equation::calculate_indfac_no_time(const Individual &ind, const vector <double> &precalc) const 
+{	
+	return indfac(ind)*calculate_no_time(precalc);
 }
 
 

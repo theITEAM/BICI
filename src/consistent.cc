@@ -515,59 +515,61 @@ vector <IndRef> State::force_consistent_solution()
 							const auto &to = total_obs[k];
 								
 							auto tnext = to.tdiv;
-							if(tnext <= t) emsg("Equal time");
-							
-							auto rate_min = 0.2/(tnext-t);
-							
-							auto jmax = path[k].size();  // Adds events between observations
-							if(jmax > 0){ 	
-								vector <double> t_list;
-								vector <unsigned int> tr_list;
-								for(auto j = 0u; j < jmax; j++){
-									t_list.push_back(t + ((j+0.5)/jmax)*(tnext-t));
-									tr_list.push_back(path[k][jmax-1-j]);
-								}
+							if(tnext < t) emsg("Observation time order prob");
+									
+							if(tnext > t){
+								auto rate_min = 0.2/(tnext-t);
 								
-								if(to.pos_tr){  // The gap ends in a transtion
-									t_list.push_back(tnext);
-									tr_list.push_back(tr_sel[k]);
-								}
+								auto jmax = path[k].size();  // Adds events between observations
+								if(jmax > 0){ 	
+									vector <double> t_list;
+									vector <unsigned int> tr_list;
+									for(auto j = 0u; j < jmax; j++){
+										t_list.push_back(t + ((j+0.5)/jmax)*(tnext-t));
+										tr_list.push_back(path[k][jmax-1-j]);
+									}
+									
+									if(to.pos_tr){  // The gap ends in a transtion
+										t_list.push_back(tnext);
+										tr_list.push_back(tr_sel[k]);
+									}
 
-								vector <double> dt_list;
-								auto dt_tot = 0.0;
-								for(auto j = 0u; j < tr_list.size(); j++){
-									auto ti = get_ti(t_list[j]);
-									auto rate = calculate_basic_rate(p,tr_list[j],ti);
-									if(rate < rate_min) rate = rate_min;
+									vector <double> dt_list;
+									auto dt_tot = 0.0;
+									for(auto j = 0u; j < tr_list.size(); j++){
+										auto ti = get_ti(t_list[j]);
+										auto rate = calculate_basic_rate(p,tr_list[j],ti);
+										if(rate < rate_min) rate = rate_min;
+										
+										auto dt = exp_rate_sample(rate,warn);
+										if(warn != "") emsg("Problem with rate");
+										
+										dt_list.push_back(dt);
+										dt_tot += dt;
+									}
 									
-									auto dt = exp_rate_sample(rate,warn);
-									if(warn != "") emsg("Problem with rate");
+									if(!to.pos_tr){ // When no final transition exists then makes update_ind
+										auto dt_add = (tnext-t)-dt_tot;
+										if(dt_add < dt_tot/10) dt_add = dt_tot/10;
+										
+										dt_list.push_back(dt_add);
+										dt_tot += dt_add;
+									}
 									
-									dt_list.push_back(dt);
-									dt_tot += dt;
-								}
+									if(dt_list.size() != jmax+1) emsg("dt list size wrong");
 								
-								if(!to.pos_tr){ // When no final transition exists then makes update_ind
-									auto dt_add = (tnext-t)-dt_tot;
-									if(dt_add < dt_tot/10) dt_add = dt_tot/10;
-									
-									dt_list.push_back(dt_add);
-									dt_tot += dt_add;
-								}
-								
-								if(dt_list.size() != jmax+1) emsg("dt list size wrong");
-							
-								auto sum = 0.0;
-								for(auto j = 0u; j < jmax; j++){
-									sum += dt_list[j];
-									auto tt = t + (sum/dt_tot)*(tnext-t);
-									auto tr = tr_list[j];
-									
-									const auto &tra = tra_gl[tr];
-									auto ty = M_TRANS_EV; if(tra.nm_trans_ref != UNSET) ty = NM_TRANS_EV;
-									
-									auto ev = ssp.get_event(ty,i,tr,UNSET,UNSET,tra.f,tt,IndInfFrom());
-									ev_new.push_back(ev);
+									auto sum = 0.0;
+									for(auto j = 0u; j < jmax; j++){
+										sum += dt_list[j];
+										auto tt = t + (sum/dt_tot)*(tnext-t);
+										auto tr = tr_list[j];
+										
+										const auto &tra = tra_gl[tr];
+										auto ty = M_TRANS_EV; if(tra.nm_trans_ref != UNSET) ty = NM_TRANS_EV;
+										
+										auto ev = ssp.get_event(ty,i,tr,UNSET,UNSET,tra.f,tt,IndInfFrom());
+										ev_new.push_back(ev);
+									}
 								}
 							}
 							

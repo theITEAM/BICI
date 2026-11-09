@@ -61,10 +61,12 @@ class Output                               // Stores information about the data
 		string ic_output(const Particle &part) const;
 		void set_inference_prop(double value, string tag, double def);
 		void set_diagnostics(unsigned int ch, string diag);
+		void set_proposal_warning(unsigned int ch, string te);
 		void copy(string file);
 		vector < vector < vector <Average> > > setup_ie_average(bool &pred_acc_on) const;
 		void update_ie_average(vector < vector < vector <Average> > > &ie_average, const vector <Particle> &part) const;
 		bool genetic_not_converged(const vector <Particle> &part) const;
+		void create_sim_study(string file, string content);
 		void end(string file, unsigned int total_cpu);
 		vector <Particle> get_part_chain(unsigned int chain, vector <Particle> &part) const;
 		void clear_part(Particle &pa) const;
@@ -114,7 +116,8 @@ class Output                               // Stores information about the data
 		vector <Particle> param_store;
 		vector <Particle> state_store;
 		vector <Diagnostic> diagnostic_store;
-	
+		vector <Diagnostic> proposal_warning_store;
+		
 		vector <StatOut> stat_out;         
 		
 		bool sup;                              // Determines if output is supressed

@@ -261,6 +261,20 @@ void BurnInfo::update_si(double &si, PropResult res, unsigned int ntr) const
 {
 	if(on){
 		auto fac = 0.01;
+		
+		switch(res){
+		case ACCEPT: case ACCEPT_SMALL: fac = 0.5; break;
+		case ACCEPT50: case ACCEPT50_SMALL: fac = 0.25; break;
+		case REJECT: 	case REJECT_SMALL: fac = -0.25; break;
+		}
+		
+		auto sc = 100.0/ntr;
+		if(sc > 1) sc = 1;
+		if(sc < 0.00001) sc = 0.00001;
+		
+		fac *= sc;
+			
+		/*
 		switch(res){
 		case ACCEPT: fac = 0.01; break;
 		case ACCEPT50: fac = 0.005; break;
@@ -289,6 +303,11 @@ void BurnInfo::update_si(double &si, PropResult res, unsigned int ntr) const
 			break;
 		}
 	
+		double ra;
+		if(fac > 0) ra = 1.0/fac;
+		else ra = -0.5/fac;
+		*/
+		
 		si *= 1+fac;
 		if(si < 0.001) si = 0.001;
 		if(si > 1000) si = 1000;
@@ -938,6 +957,12 @@ void Chain::update_init()
 				}
 				
 				{				
+					Proposal pp(IND_EVENT_RESAMPLE_PROP,vec,model,output,1,burn_info);
+					if(st == LOCAL_SAMP || st == ALL_SAMP) proposal.push_back(pp); 
+					//proposal.push_back(pp); 
+				}
+				
+				{				
 					Proposal pp(IND_MULTI_EVENT_PROP,vec,model,output,1,burn_info);
 					if(st == LOCAL_SAMP || st == ALL_SAMP) proposal.push_back(pp); 
 					//proposal.push_back(pp); 
@@ -1161,7 +1186,8 @@ void Chain::genetic_data_split_obs_proposal()
 	proposal.clear();
 	for(auto prop : proposal_old){
 		switch(prop.type){
-		case IND_EVENT_TIME_PROP: case IND_MULTI_EVENT_PROP: case IND_EVENT_ALL_PROP: case IND_LOCAL_PROP:
+		case IND_EVENT_TIME_PROP: case IND_EVENT_RESAMPLE_PROP: case IND_MULTI_EVENT_PROP: 
+		case IND_EVENT_ALL_PROP: case IND_LOCAL_PROP:
 		case IND_OBS_SAMP_PROP: case IND_OBS_RESIM_PROP: case IND_OBS_RESIM_SINGLE_PROP:
 		case TRANS_TREE_PROP: case LOCAL_TRANS_TREE_PROP: 
 	  case IND_OBS_SWITCH_ENTER_SOURCE_PROP:
@@ -1225,9 +1251,6 @@ void Chain::add_parameter_prop(const vector <unsigned int> &vec, bool log_trans)
 		}
 	
 		Proposal pp(type,vec,model,output,1,burn_info);
-		//for(auto p = 0u; p < model.species.size(); p++){
-			//model.add_like_obs_affect(p,pp.affect_like);
-		//}
 		proposal.push_back(pp);
 		return;
 	}
@@ -1239,8 +1262,25 @@ void Chain::add_parameter_prop(const vector <unsigned int> &vec, bool log_trans)
 		if(vec.size() != 1) emsg("Cannot update more than one bernoulli");
 	}
 	
+	auto stop = false;
+	
+	// Allows for direct sampling
+	if(true && vec.size() == 1 && model.param_vec[vec[0]].direct_sample_ref != UNSET){
+		switch(type){
+		case PARAM_PROP: 
+			{
+				Proposal pp(DIRECT_SAMPLE_PROP,vec,model,output,1,burn_info);
+				proposal.push_back(pp);
+			}
+			break;
+		case LOG_PARAM_PROP: stop = true; break;
+		case BERNOULLI_PROP: break;
+		default: emsg("not allow"); break;
+		}
+	}
+	
 	Proposal pp(type,vec,model,output,1,burn_info);
-	proposal.push_back(pp);
+	if(!stop) proposal.push_back(pp);
 	
 	/// Looks at adding MBPs
 	vector <unsigned int> list;
@@ -1361,7 +1401,7 @@ string Chain::diagnostics(double total_time, double init_time, double anneal_tim
 			sum_prop += t;
 			
 			switch(pro.type){
-			case PARAM_PROP: case LOG_PARAM_PROP: case BERNOULLI_PROP: 
+			case PARAM_PROP: case LOG_PARAM_PROP: case DIRECT_SAMPLE_PROP: case BERNOULLI_PROP: 
 			case DET_PARAM_PROP: case DET_LOG_PARAM_PROP: case DET_BERNOULLI_PROP: 
 			case DET_IC_POP_PROP: case DET_IC_POPTOTAL_PROP: case DET_IC_RESAMP_PROP:
 			case INIT_COND_FRAC_PROP: case IE_PROP: case IE_VAR_PROP:
@@ -1370,7 +1410,7 @@ string Chain::diagnostics(double total_time, double init_time, double anneal_tim
 				sum_param_prop_precalc += t_precalc;
 				break;
 			
-			case IND_EVENT_TIME_PROP: case IND_MULTI_EVENT_PROP: case IND_EVENT_ALL_PROP:
+			case IND_EVENT_TIME_PROP: case IND_EVENT_RESAMPLE_PROP: case IND_MULTI_EVENT_PROP: case IND_EVENT_ALL_PROP:
 			case IND_OBS_SAMP_PROP: case IND_OBS_RESIM_PROP: case IND_OBS_RESIM_SINGLE_PROP:
 			case IND_UNOBS_RESIM_PROP: case IND_ADD_REM_PROP: case IND_ADD_REM_TT_PROP:
 			case POP_ADD_REM_LOCAL_PROP: case POP_MOVE_LOCAL_PROP: case POP_IC_LOCAL_PROP:
@@ -1561,6 +1601,19 @@ string Chain::diagnostics(double total_time, double init_time, double anneal_tim
 	}
 	
 	return ss.str();
+}
+
+
+/// Outputs diagnostics about the proposals
+string Chain::proposal_warning() const
+{
+	string te;
+	for(const auto &pro : proposal){
+		auto st = pro.proposal_warning();
+		if(st != "") te += st;
+	}
+
+	return te;
 }
 
 
@@ -1780,4 +1833,188 @@ TerminalInfo Chain::get_terminal_info(unsigned int ch_tot) const
 	ti.log_av2 = cor_matrix.log_av2;
 	
 	return ti;
+}
+
+
+/// Returns acceptance fraction
+double Chain::prob_ac(unsigned int nac, unsigned int ntr) const 
+{
+		if(ntr == 0) return 0;
+		return double(nac)/ntr;
+}
+
+
+/// Calculates trace plot for acceptance probability
+void Chain::calculate_prob_ac_trace(unsigned int s)
+{
+	vector <string> head;
+	vector <double> val;
+	
+	head.push_back("State");
+	val.push_back(s);
+	
+	for(auto &pro : proposal){
+		auto he = pro.name;
+		double va = UNSET;
+		
+		auto type = pro.type;
+		switch(type){
+		case TRANS_TREE_PROP: case LOCAL_TRANS_TREE_PROP: case MAXIMISE_GEN_OBS_PROP: case LOCAL_MAXIMISE_GEN_OBS_PROP:
+		case TRANS_TREE_SWAP_INF_PROP: case TRANS_TREE_MUT_PROP: case TRANS_TREE_MUT_ORIGIN_PROP:
+		case TRANS_TREE_MUT_SAMPLE_PROP:
+		case MBP_IC_POP_PROP: case MBP_IC_POPTOTAL_PROP: case MBP_IC_RESAMP_PROP:
+		case DET_IC_POP_PROP: case DET_IC_POPTOTAL_PROP: case DET_IC_RESAMP_PROP:
+		case IND_OBS_RESIM_PROP: case IND_OBS_SAMP_PROP: case IND_OBS_RESIM_SINGLE_PROP:
+		case IND_UNOBS_RESIM_PROP: case IND_OBS_SWITCH_ENTER_SOURCE_PROP:
+		case IND_OBS_SWITCH_LEAVE_SINK_PROP: case IND_ADD_REM_PROP: 
+		case IND_ADD_REM_TT_PROP: case IE_PROP: case IE_VAR_PROP: case IE_COVAR_PROP:
+		case IE_VAR_CV_PROP: case POP_ADD_REM_LOCAL_PROP: case POP_MOVE_LOCAL_PROP: 
+		case POP_IC_LOCAL_PROP: case POP_END_LOCAL_PROP: case POP_SINGLE_LOCAL_PROP: 
+		case POP_IC_PROP: case POP_IC_SWAP_PROP: 
+			va = prob_ac(pro.nac,pro.ntr);
+			pro.nac = 0; 
+			pro.ntr = 0;
+			break;
+			
+		case PARAM_PROP: case LOG_PARAM_PROP: case DIRECT_SAMPLE_PROP:
+		case DET_PARAM_PROP: case DET_LOG_PARAM_PROP:
+		case MBP_PROP: case LOG_MBP_PROP:
+			{
+				switch(type){
+				case LOG_PARAM_PROP: case DET_LOG_PARAM_PROP: he += "(log)"; break;
+				case MBP_PROP: he += "(mbp)"; break;
+				case LOG_MBP_PROP: he += "(log mbp)"; break;
+				case DIRECT_SAMPLE_PROP: he += "(direct)"; break;
+				default: break;
+				}
+			
+				/*
+				for(auto i = 0u; i < pro.param_list.size(); i++){
+					auto th = pro.param_list[i];
+					if(i != 0) he += ", ";
+					he += model.param_vec_name(th); 
+				}
+				*/
+				
+				va = prob_ac(pro.nac,pro.ntr);
+				pro.nac = 0; 
+				pro.ntr = 0;
+			}
+			break;
+		
+		case BERNOULLI_PROP: case DET_BERNOULLI_PROP: 
+			{
+				he += model.param_vec_name(pro.param_list[0]);
+				va = prob_ac(pro.nac,pro.ntr);
+				pro.nac = 0; 
+				pro.ntr = 0;
+			}
+			break;
+		
+		case TRANS_TREE_SWAP_INF_EV_PROP:
+		case TRANS_TREE_SWAP_INF_EV_PROP2:
+			{
+				if(type == TRANS_TREE_SWAP_INF_EV_PROP) he += "(number)";
+				else he += "(time)";
+				auto ntr_tot = 0u, nac_tot = 0u;
+				for(auto &ts : pro.trans_swap_inf_info){
+					ntr_tot += ts.ntr; ts.ntr = 0;
+					nac_tot += ts.nac; ts.nac = 0;
+				}
+				va = prob_ac(nac_tot,ntr_tot);
+			}
+			break;
+			
+		case MBP_BERNOULLI_PROP:	
+			{
+				he += model.param_vec_name(pro.param_list[0])+"(mbp)";
+				va = prob_ac(pro.nac,pro.ntr);
+				pro.nac = 0; 
+				pro.ntr = 0;
+			}
+			break;
+			
+		case MBPII_PROP:	
+			{
+				he += "(mbp II)";
+				va = prob_ac(pro.nac,pro.ntr);
+				pro.nac = 0; 
+				pro.ntr = 0;
+			}
+			break;
+			
+		case IND_EVENT_TIME_PROP: case IND_MULTI_EVENT_PROP: case IND_EVENT_RESAMPLE_PROP: 
+			{
+				const auto &sp = model.species[pro.p_prop];
+			
+				switch(type){
+				case IND_EVENT_TIME_PROP: he += "Individual event proposals "; break;
+				case IND_MULTI_EVENT_PROP: he += "Individual multi-event proposals "; break;
+				case IND_EVENT_RESAMPLE_PROP: he += "Individual event resample proposals "; break;
+				default: emsg("Not"); break;
+				}
+			
+				for(auto tr = 0u; tr < sp.tra_gl.size(); tr++){
+					const auto &tra = sp.tra_gl[tr];
+					auto &samp = pro.ind_sampler[tr];
+					
+					auto he2 = he + tra.name;
+					auto va2 = prob_ac(samp.nac,samp.ntr);
+					samp.nac = 0;
+					samp.ntr = 0;
+					
+					head.push_back(he2);
+					val.push_back(va2);
+				}
+			}
+			break;
+			
+		case INIT_COND_FRAC_PROP:	case CORRECT_OBS_TRANS_PROP: case IND_EVENT_ALL_PROP: 
+		case PAR_EVENT_FORWARD_SQ_PROP: case PAR_EVENT_BACKWARD_SQ_PROP: case IND_LOCAL_PROP:
+		case TRANS_TREE_MUT_LOCAL_PROP: case PAR_EVENT_FORWARD_PROP:
+			break;
+		}
+	
+		if(va != UNSET){
+			head.push_back(he);
+			val.push_back(va);
+		}
+	}
+	
+	
+	for(auto c = 0u; c < head.size(); c++){
+		if(c < prob_ac_trace.head.size()){
+			if(head[c] != prob_ac_trace.head[c]) emsg("Head does not agree");
+		}
+		else{
+			prob_ac_trace.head.push_back(head[c]);
+		}
+	}
+	
+	prob_ac_trace.value.push_back(val);
+}
+
+
+/// Outputs acceptance probability trace
+void Chain::output_prob_ac_trace() const
+{
+	cout << "Acceptance probability trace" << endl;
+	
+	auto C = prob_ac_trace.head.size();
+
+	ofstream fout("prob_ac.txt");
+	for(auto c = 0u; c < C; c++){
+		if(c != 0) fout << "\t";
+		fout << prob_ac_trace.head[c];
+	}
+	fout << endl;
+	
+	for(auto r = 0u; r < prob_ac_trace.value.size(); r++){
+		for(auto c = 0u; c < C; c++){
+			if(c != 0) fout << "\t";
+			if(c < prob_ac_trace.value[r].size()) fout << prob_ac_trace.value[r][c];
+			else fout << "0";
+		}
+		fout << endl;
+	}
 }

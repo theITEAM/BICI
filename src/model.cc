@@ -1295,7 +1295,7 @@ void Model::setup_distgrid()
 							for(auto cc = 0u; cc < N; cc++){
 								if(M[c][cc] == UNSET) emsg("Problem unset");
 								if(M_ch[c][cc] != LARGE){
-									if(M[c][cc] > M_ch[c][cc]) emsg("prob"); 
+									if(M[c][cc] > M_ch[c][cc]) emsg("prob with M"); 
 								}
 							}
 						}
@@ -1398,7 +1398,7 @@ void Model::setup_distgrid()
 							for(auto cc = 0u; cc < N; cc++){
 								if(M[c][cc] == UNSET) emsg("Problem unset");
 								if(M_ch[c][cc] != LARGE){
-									if(M[c][cc] > M_ch[c][cc]) emsg("prob"); 
+									if(M[c][cc] > M_ch[c][cc]) emsg("prob with M2"); 
 								}
 							}
 						}
@@ -2851,7 +2851,7 @@ void Model::create_precalc_equation()
 {		
 	precalc_eqn.set_all_time();
 
-	// Extracts any precalculation with in the parameter definitions
+	// Extracts any precalculation within the parameter definitions
 	param_vec_refq.resize(param_vec.size(),UNSET);
 	spline_refq.resize(spline.size(),UNSET);
 	
@@ -3235,6 +3235,42 @@ unsigned int Model::get_ti_ref(const vector <unsigned int> &list, vector < vecto
 }
 
 
+/// Converts from markov eqaution to transitions (for population-based models)
+vector < vector < vector <unsigned int> > > Model::get_me_tr() const 
+{
+	vector < vector < vector <unsigned int> > > me_tr;
+	me_tr.resize(nspecies);
+	{
+		for(auto p = 0u; p < nspecies; p++){
+			const auto &sp = species[p];
+			if(sp.type == POPULATION){
+				auto &mtr = me_tr[p];
+				mtr.resize(sp.markov_eqn.size());
+				
+				for(auto tr = 0u; tr < sp.tra_gl.size(); tr++){
+					auto e = sp.tra_gl[tr].markov_eqn_ref;
+					if(e != UNSET){
+						mtr[e].push_back(tr);
+					}
+				}
+					
+				if(false){
+					for(auto e = 0u; e < sp.markov_eqn.size(); e++){
+						cout << eqn[sp.markov_eqn[e].eqn_ref].te_raw << ": ";
+						for(auto tr : mtr[e]){
+							cout << sp.tra_gl[tr].name << ", ";
+						}
+						cout << endl;
+					}
+				}
+			}
+		}
+	}
+	
+	return me_tr;
+}
+	
+	
 /// Works out how precalculation is affected by changes in parameters
 void Model::precalc_affectQ()
 {
@@ -3548,9 +3584,11 @@ void Model::precalc_affectQ()
 
 	print_diag("h15d2");
 	
+	auto me_tr = get_me_tr();
+	
 	// Works out precalc after a param_vec element
 	for(auto j = 0u; j < param_vec.size(); j++){
-		add_affect_likeQ(param_vec_refq[j],ti_ref_list,map_pop,map_popcombw,map_popcomb,param_vec[j],affect_popcombw,me_precalc,affectQ,list_time);
+		add_affect_likeQ(param_vec_refq[j],ti_ref_list,map_pop,map_popcombw,map_popcomb,param_vec[j],affect_popcombw,me_precalc,affectQ,list_time,me_tr);
 		//print_spec_precalc(pv.name,pv.spec_precalc_after);
 	}
 
@@ -3726,7 +3764,7 @@ void Model::add_dynamic_spline(const vector < vector <AffectQ> > &affectQ)
 	
 
 /// Adds how parameter change results in change in likelihood
-void Model::add_affect_likeQ(unsigned int q, vector < vector <unsigned int> > &ti_ref_list, vector <bool> &map_pop, vector <bool> &map_popcombw, vector <bool> &map_popcomb, ParamVecEle &pvec, const vector <unsigned int> &affect_popcombw, const vector < vector < vector <unsigned int> > > &me_precalc, const vector < vector <AffectQ> > &affectQ, const vector < vector <unsigned int> > &list_time)
+void Model::add_affect_likeQ(unsigned int q, vector < vector <unsigned int> > &ti_ref_list, vector <bool> &map_pop, vector <bool> &map_popcombw, vector <bool> &map_popcomb, ParamVecEle &pvec, const vector <unsigned int> &affect_popcombw, const vector < vector < vector <unsigned int> > > &me_precalc, const vector < vector <AffectQ> > &affectQ, const vector < vector <unsigned int> > &list_time, const vector < vector < vector <unsigned int> > > &me_tr)
 {		
 	auto T = details.T;
 	const auto &pcalcu = precalc_eqn.pcalcu;
@@ -3878,17 +3916,17 @@ void Model::add_affect_likeQ(unsigned int q, vector < vector <unsigned int> > &t
 						}
 					}
 				}
-
-				AffectLike al; 
-				if(sp.type != DETERMINISTIC){
-					if(me.time_vari == true) al.map = map_time;
-					else al.map.resize(1,true);
-		
-					al.type = MARKOV_VALUE_AFFECT; al.num = p; al.num2 = e;
-					param_vec_add_affect(pvec.affect_like,al);
-				}
 				
-				if(fl){				
+				if(fl){			
+					AffectLike al; 
+					if(sp.type != DETERMINISTIC){
+						if(me.time_vari == true) al.map = map_time;
+						else al.map.resize(1,true);
+			
+						al.type = MARKOV_VALUE_AFFECT; al.num = p; al.num2 = e;
+						param_vec_add_affect(pvec.affect_like,al);
+					}
+					
 					switch(sp.type){
 					case INDIVIDUAL:
 						{
@@ -3900,8 +3938,11 @@ void Model::add_affect_likeQ(unsigned int q, vector < vector <unsigned int> > &t
 					case POPULATION:
 						{
 							AffectLike al; al.map = map_time;
-							al.type = MARKOV_POP_AFFECT; al.num = p; al.num2 = e;
-							param_vec_add_affect(pvec.affect_like,al);
+							
+							for(auto tr : me_tr[p][e]){
+								al.type = MARKOV_POP_AFFECT; al.num = p; al.num2 = tr;
+								param_vec_add_affect(pvec.affect_like,al);
+							}
 						}
 						break;
 						
@@ -5651,3 +5692,127 @@ ParamBound Model::param_bounds(const ParamRef &pr) const
 	return pb;
 }
 	
+
+/// Works out which parameters can be directly sampled from
+void Model::set_param_direct_sample()
+{
+	return;
+	if(mode != INF && mode != EXT) return;
+		
+	for(auto th = 0u; th < param_vec.size(); th++){
+		auto &pv = param_vec[th];
+		const auto &par = param[pv.th];
+
+		if(!par.time_dep && par.variety == PRIOR_PARAM && pv.prop_pos){ 
+			auto p = UNSET;
+			auto type = NOT_SET_DS;
+			auto second_param_eqn = UNSET;
+			vector <unsigned int> list;
+			
+			auto ill = false;
+			for(const auto &al : pv.affect_like){
+				auto p2 = UNSET;
+				auto type2 = NOT_SET_DS;
+				auto second_param_eqn2 = UNSET;
+				auto m = UNSET;
+				switch(al.type){
+				case MARKOV_LIKE_AFFECT: case MARKOV_POP_AFFECT:
+					{
+						p2 = al.num; 
+						m = al.num2;
+						const auto &sp = species[p2];
+						const auto &me = sp.markov_eqn[m];
+						
+						if(al.list.size() != al.map.size()) ill = true;
+						else{
+							const auto &eq = eqn[me.eqn_ref];
+							if(eq.is_param_linear(th)){
+								if(al.type == MARKOV_LIKE_AFFECT) type2 = MARKOV_RATE_DS;
+								else type2 = MARKOV_POP_RATE_DS;
+							}
+						}
+					}
+					break;
+
+				case NM_TRANS_AFFECT:  
+					{
+						p2 = al.num; 
+						m = al.num2;
+						const auto &sp = species[p2];
+						const auto &nmt = sp.nm_trans[m];
+						if(al.list.size() != al.map.size()) ill = true;
+						else{
+							const auto &ref = nmt.dist_param_eq_ref;
+							vector <bool> par_lin;
+							auto sum = 0u;
+							for(auto i = 0u; i < ref.size(); i++){
+								const auto &eq = eqn[ref[i]];
+								if(i == 1){
+									if(eq.time_vari || eq.ind_eff) ill = true;
+									second_param_eqn2 = ref[i];
+								}
+								
+								auto plin = eq.is_param_linear(th);
+								if(plin) sum++;
+								par_lin.push_back(plin);
+							}
+		
+							if(sum != 1) ill = true;
+							else{	
+								switch(nmt.type){
+								case EXP_RATE: case EXP_MEAN: emsg("Not here"); break;
+								case EXP_RATE_NM: type2 = EXP_RATE_NM_DS; break;
+								case EXP_MEAN_NM: type2 = EXP_MEAN_NM_DS; break;
+								case GAMMA: if(par_lin[0]) type2 = GAMMA_MEAN_DS; else type2 = GAMMA_CV_DS; break;
+								case ERLANG: type2 = ERLANG_MEAN_DS; break;
+								case LOG_NORMAL: if(par_lin[0]) type2 = LOG_NORMAL_MEAN_DS; else type2 = LOG_NORMAL_CV_DS; break;
+								case WEIBULL: if(par_lin[0]) type2 = WEIBULL_SCALE_DS; break;
+								default: ill = true; break;
+								}
+							}
+						}
+					}	
+					break;
+				
+				case PRIOR_AFFECT: case NM_TRANS_INCOMP_AFFECT: case MARKOV_VALUE_AFFECT:
+					break;
+					
+				default: ill = true; break;
+				}
+				
+				if(p2 != UNSET){
+					if(p == UNSET) p = p2;
+					else{
+						if(p != p2) ill = true;
+					}
+					
+					if(type == NOT_SET_DS) type = type2;
+					else{
+						if(type != type2) ill = true;
+					}
+					
+					if(second_param_eqn == UNSET) second_param_eqn = second_param_eqn2;
+					else{
+						if(second_param_eqn != second_param_eqn2) ill = true;
+					}
+					
+					list.push_back(m);
+				}
+				
+				if(ill) break;
+			}
+			
+			if(!ill && type != NOT_SET_DS){
+				pv.direct_sample_ref = direct_sample.size();
+	
+				DirectSampleInfo dsi;
+				dsi.type = type;
+				dsi.p = p;
+				dsi.second_param_eqn = second_param_eqn;
+				dsi.list = list;
+				
+				direct_sample.push_back(dsi);
+			}
+		}
+	}
+}

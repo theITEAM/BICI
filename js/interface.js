@@ -187,6 +187,13 @@ function key_press(e)
 	
 	//prr(code+"code");
 
+	if((code == 188 || code == 190) && tab_name() == "Sim. Study"){
+		if(code == 188) left_sim_study();
+		else right_sim_study();
+		generate_screen();
+		return;
+	}
+	
 	if(code == 36 && debug && true){ // Home
 		prr("Turn off shrink");
 		let fac = prompt("Factor to reduce?");
@@ -205,7 +212,7 @@ function key_press(e)
 			break;
 			
 		case 36:
-			saving_dialogue("",".png","Export figure");
+			saving_dialogue("",".png","Export manual fig");
 			break;
 		}
 		
@@ -2255,3 +2262,17 @@ function get_siminf_int()
 	
 	error("Cannot find siminf");
 }
+
+
+/// Sets the size of text
+function set_lab_sc()
+{
+	close_bubble();
+	switch(inter.text_size_radio.value){
+	case "Small": lab_sc = 0.8; break;   
+	case "Normal": lab_sc = 1; break;   
+	case "Large": lab_sc = 1.5; break;   
+	}
+	reset_graph();
+}
+

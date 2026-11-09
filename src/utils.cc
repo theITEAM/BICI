@@ -8,7 +8,7 @@
 // weibull probability - 13%
 // weibull upper probability - 7%
 // gamma sample - 18%
-// gamma probability - 10%
+// gamma pgeneratorrobability - 10%
 // gamma upper probability - 100%
 // exp_rate sample - 6%
 // exp_rate probability - 3%
@@ -32,6 +32,7 @@
 #include <math.h>
 #include <algorithm>
 #include <boost/math/special_functions/gamma.hpp>
+#include <boost/math/distributions/inverse_gamma.hpp>
 #include <boost/math/special_functions/erf.hpp>
 #include <boost/math/special_functions/beta.hpp>
 #ifdef MAC
@@ -855,6 +856,24 @@ double gamma_upper_probability_no_log(double xmin, double mean, double cv)
 }
 
 
+/// Draws a sample from the inverse gamma distribution (1/x)^(a+1)*exp(-b/x)
+double inv_gamma_sample(double alpha, double beta)
+{
+	gamma_distribution<double> distribution(alpha,1.0/beta);
+	auto val = 1.0/distribution(generator);
+	
+	if(val < TINY) return TINY;
+	return val;
+}
+
+
+/// The log of the probability from the inverse gamma distribution
+double inv_gamma_probability(double x, double alpha, double beta)
+{
+	return alpha*log(beta) + (alpha+1)*log(1/x) - beta/x - lgamma(alpha);
+}
+
+
 /// Draws a sample from the beta distribution x^(a-1)*(1-x)^(b-1)
 double beta_sample(double alpha, double beta, string &warn)
 {
@@ -1009,7 +1028,6 @@ double exp_rate_sample(double rate, string &warn)
 double exp_rate_probability(double x, double rate)
 {
 	if(rate < RATE_MIN) return LI_WRONG;
-	 
 	return log(rate) - rate*x;
 }
 
@@ -3298,6 +3316,7 @@ void print_diag(string te)
 {
 	if(print_diag_on && !com_op && op()) cout << te << endl;
 	
+	//cout << "diag " << te << endl;
 	//cout << "diag " << te << " "; print_random("random");
 	
 	auto mem = memory_usage(); // This is used to calculate maximum memory usage
@@ -4245,12 +4264,14 @@ string prop_type_str(PropType type)
 {
 	switch(type){
 	case PARAM_PROP: return "param";
+	case DIRECT_SAMPLE_PROP: return "direct-sample";
 	case LOG_PARAM_PROP: return "log-param";
 	case BERNOULLI_PROP: return "bernoulli";
 	case DET_PARAM_PROP: return "param-det";
 	case DET_LOG_PARAM_PROP: return "log-param-det";
 	case DET_BERNOULLI_PROP: return "bernoulli-det";
 	case IND_EVENT_TIME_PROP: return "ind-event-time";
+	case IND_EVENT_RESAMPLE_PROP: return "ind-event-resample";
 	case IND_MULTI_EVENT_PROP: return "ind-multi-event";
 	case IND_EVENT_ALL_PROP: return "ind-event-all";
 	case IND_OBS_SAMP_PROP: return "ind-obs-samp";
@@ -4547,5 +4568,33 @@ void print_random(string te)
 void check_open(ofstream &fout, string file) 
 {
 	if(!fout) run_error("Could not write to file '"+file+"'. Perhaps it is already open?");
+}
+
+
+/// Loads a table from a file
+Table load_table_simp(const string file)
+{
+	Table tab; tab.error = false;
+
+	ifstream fin(file);
+	if(!fin) alert_input("File '"+file+"' could not be loaded");
+	
+	auto fl = false;
+	string line;
+	do{
+		getline(fin,line);
+		if(line != ""){
+			auto spl = split(line,',');
+			if(fl == false) tab.heading = spl;
+			else tab.ele.push_back(spl);
+			fl = true;
+		}
+		if(fin.eof()) break;
+	}while(true);
+	
+	tab.ncol = tab.heading.size();
+	tab.nrow = tab.ele.size();
+	
+	return tab;
 }
 

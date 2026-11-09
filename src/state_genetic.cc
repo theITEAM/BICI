@@ -1589,6 +1589,7 @@ void State::trans_tree_proposal(const BurnInfo &burn_info, unsigned int &nac, un
 					auto probfi = 0.0;
 					auto ii_from = ev.ind_inf_from;
 				
+				
 					{
 						auto k_from = ii_from.pref;
 						if(lin.multi_source){ 			
@@ -1624,6 +1625,8 @@ void State::trans_tree_proposal(const BurnInfo &burn_info, unsigned int &nac, un
 					auto probif = 0.0;
 					IndInfFrom ii_prop;
 					
+					auto ill = false;
+						
 					{
 						auto k_prop = 0u;
 					
@@ -1633,7 +1636,7 @@ void State::trans_tree_proposal(const BurnInfo &burn_info, unsigned int &nac, un
 							k_prop = ss.sample_inf_source();
 							probif += ss.prob_inf_source(k_prop);
 						}
-						
+					
 						if(k_prop != UNSET){
 							if(k_prop == Npop){	
 								ii_prop.p = OUTSIDE_INF;
@@ -1645,41 +1648,43 @@ void State::trans_tree_proposal(const BurnInfo &burn_info, unsigned int &nac, un
 							else{
 								auto pr = pop_ref[k_prop];
 									
-								const auto &po = model.pop[pr];
-							
-								auto p = po.p;
-								
-								ii_prop.p = p;
-								ii_prop.pref = k_prop;
-								ii_prop.po = pr;
-								
 								const auto &list = pop_ind[pr];
-								if(po.ind_variation){
-									const auto &ssp = species[p];
-									
-									vector <Poss> poss;
-									for(const auto &pi : list){
-										auto i = pi.i;
-										const auto &ind = ssp.individual[i];
-										auto num = 1.0;
-										for(auto ie : po.ind_eff_mult) num *= ind.exp_ie[ie];
-										for(auto fe : po.fix_eff_mult) num *= ind.exp_fe[fe];
-										Poss pos; pos.i = i; pos.weight = num;	
-										poss.push_back(pos);									
-									}
-								
-									auto pos_sel = sample_possibility(poss);
-									ii_prop.i = pos_sel.i;
-									ii_prop.w = pos_sel.weight;
-									probif += sample_probability(pos_sel.i,poss);
-								}
+								if(list.size() == 0) ill = true;
 								else{
-									if(list.size() == 0) emsg("zero list");
-									auto kk = (unsigned int)(ran()*list.size());
-									ii_prop.i = list[kk].i;
-									ii_prop.w = 1;
+									const auto &po = model.pop[pr];
 								
-									probif += log(1.0/list.size());
+									auto p = po.p;
+									
+									ii_prop.p = p;
+									ii_prop.pref = k_prop;
+									ii_prop.po = pr;
+			
+									if(po.ind_variation){
+										const auto &ssp = species[p];
+										
+										vector <Poss> poss;
+										for(const auto &pi : list){
+											auto i = pi.i;
+											const auto &ind = ssp.individual[i];
+											auto num = 1.0;
+											for(auto ie : po.ind_eff_mult) num *= ind.exp_ie[ie];
+											for(auto fe : po.fix_eff_mult) num *= ind.exp_fe[fe];
+											Poss pos; pos.i = i; pos.weight = num;	
+											poss.push_back(pos);									
+										}
+									
+										auto pos_sel = sample_possibility(poss);
+										ii_prop.i = pos_sel.i;
+										ii_prop.w = pos_sel.weight;
+										probif += sample_probability(pos_sel.i,poss);
+									}
+									else{
+										auto kk = (unsigned int)(ran()*list.size());
+										ii_prop.i = list[kk].i;
+										ii_prop.w = 1;
+									
+										probif += log(1.0/list.size());
+									}
 								}
 							}
 						}
@@ -1687,7 +1692,7 @@ void State::trans_tree_proposal(const BurnInfo &burn_info, unsigned int &nac, un
 					
 					auto dlike_markov = probif - probfi;
 					
-					if(probif != -LARGE && (ii_from.i != ii_prop.i || ii_from.p != ii_prop.p || ii_from.pref != ii_prop.pref)){
+					if(!ill && probif != -LARGE && (ii_from.i != ii_prop.i || ii_from.p != ii_prop.p || ii_from.pref != ii_prop.pref)){
 						auto n = ev.inf_node_ref;
 						
 						auto type = REGRAFT_NODE; if(gen_obs_max) type = REGRAFT_GEN_OBS_MAX;

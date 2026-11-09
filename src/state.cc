@@ -85,6 +85,7 @@ void State::simulate(const PV &param_value, const vector <InitCondValue> &initc_
 	
 		ssp.init_cond_val = initc_val[p];
 		ssp.simulate_init();
+
 		ssp.simulate_individual_init();
 	}
 	
@@ -266,6 +267,7 @@ void State::simulate_iterate(unsigned int ti_start, unsigned int ti_end, double 
 			timer[SIM_UPDATE] += clock();	
 		}
 	}
+	
 	dpop_clear();
 	
 	print_diag("Ensure all"); 

@@ -16,7 +16,7 @@ function add_home_page_buts(lay)
 		cy = lay.add_title(sec.desc+" ("+sec.name+")",cx,cy,{te:sec.help});
 	}
 	
-	lay.add_button({x:39, y:cy-2.2, dx:7, dy:1.5, ac:"NewModel", type:"NewModel"});
+	lay.add_button({te:"Create model", x:39, y:cy-2.2, dx:7, dy:1.5, ac:"NewModel", type:"NewModel"});
 		
 	let x1 = lay.x+cx;
 	let x2 = lay.x+lay.dx-cx;

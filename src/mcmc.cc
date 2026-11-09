@@ -9,6 +9,8 @@
  
 using namespace std;
 
+const bool prob_ac_trace = false;//true;                      // Acceptance probability as a function of time     
+
 #include "mcmc.hh"
 #include "state.hh"
 #include "utils.hh"
@@ -108,14 +110,16 @@ void MCMC::run()
 		auto ch_tot = mpi.core*num_per_core+ch;
 		
 		const auto &cha = chain[ch];
-		auto diag = cha.diagnostics(time_total,init_time);
-		output.set_diagnostics(ch_tot,diag);
+		output.set_diagnostics(ch_tot,cha.diagnostics(time_total,init_time));
+		output.set_proposal_warning(ch_tot,cha.proposal_warning());
 		output.terminal_info.push_back(cha.get_terminal_info(ch_tot));
 	}
 	
 	percentage_end();
 	
 	if(profiling) chain[0].state.profile_memory();
+	
+	if(prob_ac_trace) chain[0].output_prob_ac_trace();
 }
 
 
@@ -139,5 +143,9 @@ void MCMC::sample_op(unsigned int s)
 			
 			nstate_op++;
 		}
+	}
+	
+	if(s >= nburnin && prob_ac_trace){
+		if(s%PROB_AC_THIN == PROB_AC_THIN-1) chain[0].calculate_prob_ac_trace(s);
 	}
 }

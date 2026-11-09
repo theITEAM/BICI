@@ -125,6 +125,15 @@ enum ElementType { TEXT_EL, TIME_FLOAT_EL, FLOAT_EL, COMP_PROB_EL, COMP_PROB_NA_
 // Different types of warning
 enum ErrorType { ERROR_FATAL, ERROR_WARNING };
 
+// Different types of line element
+enum GraphType { POINT_GT, LINE_GT, XERROR_GT, YERROR_GT};
+
+// Different types of line
+enum LineType { SOLID_LINE, DASH_LINE, DOTTED_LINE};
+
+// Different types of point
+enum PointType { CROSS_PT, PLUS_POINT};
+
 // Different types of smoothing splines
 enum SmoothType { NORMAL_SMOOTH, LOG_NORMAL_SMOOTH };
 
@@ -149,15 +158,15 @@ enum ObsType { OBS_SOURCE_EV, OBS_TRANS_EV, OBS_SINK_EV, OBS_COMP_EV };
 // Determines if parameter appears in the observation model 
 enum ModelParam { OBS_MOD_PARAM, MOD_PARAM, MIXED_MOD_PARAM, UNSET_MOD_PARAM };
 
-// Type of validation plot
-enum SpecInfoType { TORNADO_PLOT, SCAN_PLOT };
+// Type of simulation study plot
+enum SpecInfoType { TORNADO_PLOT, SCAN_PLOT, SCAN2D_PLOT };
 
 // Different ways a parameter can affect likelihoods
 enum AffectType { SPLINE_PRIOR_AFFECT, IEG_PRIOR_AFFECT, PRIOR_AFFECT, DIST_AFFECT, EXP_FE_AFFECT, MARKOV_VALUE_AFFECT, MARKOV_LIKE_AFFECT, NM_TRANS_AFFECT, NM_TRANS_BP_AFFECT, NM_TRANS_INCOMP_AFFECT, OMEGA_AFFECT, EXP_IE_AFFECT, LIKE_IE_AFFECT, INDFAC_INT_AFFECT, MARKOV_POP_AFFECT, LIKE_OBS_IND_AFFECT, LIKE_OBS_POP_AFFECT, LIKE_OBS_POP_TRANS_AFFECT, OBS_EQN_AFFECT, LIKE_UNOBS_TRANS_AFFECT, POP_DATA_CGL_TGL_AFFECT, LIKE_INIT_COND_AFFECT, PRIOR_INIT_COND_AFFECT, LIKE_GENETIC_PROCESS_AFFECT, GENETIC_VALUE_AFFECT, LIKE_GENETIC_OBS_AFFECT, IIF_W_AFFECT, POPNUM_IND_W_AFFECT, AFFECT_MAX };
 //POP_AFFECT,
 
 // Different proposal types  
-enum PropType { PARAM_PROP, LOG_PARAM_PROP, BERNOULLI_PROP, DET_PARAM_PROP, DET_LOG_PARAM_PROP, DET_BERNOULLI_PROP, DET_IC_POP_PROP, DET_IC_POPTOTAL_PROP, DET_IC_RESAMP_PROP, IND_EVENT_TIME_PROP, IND_MULTI_EVENT_PROP, IND_EVENT_ALL_PROP, IND_OBS_SAMP_PROP, IND_OBS_RESIM_PROP, IND_OBS_RESIM_SINGLE_PROP, IND_UNOBS_RESIM_PROP, IND_ADD_REM_PROP, IND_ADD_REM_TT_PROP, MBP_PROP, LOG_MBP_PROP, MBP_BERNOULLI_PROP, MBPII_PROP, MBP_IC_POP_PROP, MBP_IC_POPTOTAL_PROP, MBP_IC_RESAMP_PROP, INIT_COND_FRAC_PROP, IE_PROP, IE_VAR_PROP, IE_COVAR_PROP, IE_VAR_CV_PROP, TRANS_TREE_PROP, LOCAL_TRANS_TREE_PROP, MAXIMISE_GEN_OBS_PROP, LOCAL_MAXIMISE_GEN_OBS_PROP,  TRANS_TREE_SWAP_INF_PROP, TRANS_TREE_SWAP_INF_EV_PROP, TRANS_TREE_SWAP_INF_EV_PROP2, TRANS_TREE_MUT_PROP, TRANS_TREE_MUT_ORIGIN_PROP, TRANS_TREE_MUT_SAMPLE_PROP, TRANS_TREE_MUT_LOCAL_PROP, POP_ADD_REM_LOCAL_PROP, POP_MOVE_LOCAL_PROP, POP_IC_LOCAL_PROP, POP_END_LOCAL_PROP, POP_SINGLE_LOCAL_PROP, POP_IC_PROP, POP_IC_SWAP_PROP, PAR_EVENT_FORWARD_PROP, PAR_EVENT_FORWARD_SQ_PROP,PAR_EVENT_BACKWARD_SQ_PROP, IND_LOCAL_PROP, CORRECT_OBS_TRANS_PROP, IND_OBS_SWITCH_ENTER_SOURCE_PROP, IND_OBS_SWITCH_LEAVE_SINK_PROP };
+enum PropType { PARAM_PROP, DIRECT_SAMPLE_PROP, LOG_PARAM_PROP, BERNOULLI_PROP, DET_PARAM_PROP, DET_LOG_PARAM_PROP, DET_BERNOULLI_PROP, DET_IC_POP_PROP, DET_IC_POPTOTAL_PROP, DET_IC_RESAMP_PROP, IND_EVENT_TIME_PROP, IND_EVENT_RESAMPLE_PROP, IND_MULTI_EVENT_PROP, IND_EVENT_ALL_PROP, IND_OBS_SAMP_PROP, IND_OBS_RESIM_PROP, IND_OBS_RESIM_SINGLE_PROP, IND_UNOBS_RESIM_PROP, IND_ADD_REM_PROP, IND_ADD_REM_TT_PROP, MBP_PROP, LOG_MBP_PROP, MBP_BERNOULLI_PROP, MBPII_PROP, MBP_IC_POP_PROP, MBP_IC_POPTOTAL_PROP, MBP_IC_RESAMP_PROP, INIT_COND_FRAC_PROP, IE_PROP, IE_VAR_PROP, IE_COVAR_PROP, IE_VAR_CV_PROP, TRANS_TREE_PROP, LOCAL_TRANS_TREE_PROP, MAXIMISE_GEN_OBS_PROP, LOCAL_MAXIMISE_GEN_OBS_PROP,  TRANS_TREE_SWAP_INF_PROP, TRANS_TREE_SWAP_INF_EV_PROP, TRANS_TREE_SWAP_INF_EV_PROP2, TRANS_TREE_MUT_PROP, TRANS_TREE_MUT_ORIGIN_PROP, TRANS_TREE_MUT_SAMPLE_PROP, TRANS_TREE_MUT_LOCAL_PROP, POP_ADD_REM_LOCAL_PROP, POP_MOVE_LOCAL_PROP, POP_IC_LOCAL_PROP, POP_END_LOCAL_PROP, POP_SINGLE_LOCAL_PROP, POP_IC_PROP, POP_IC_SWAP_PROP, PAR_EVENT_FORWARD_PROP, PAR_EVENT_FORWARD_SQ_PROP,PAR_EVENT_BACKWARD_SQ_PROP, IND_LOCAL_PROP, CORRECT_OBS_TRANS_PROP, IND_OBS_SWITCH_ENTER_SOURCE_PROP, IND_OBS_SWITCH_LEAVE_SINK_PROP };
 
 // Different types of annealing stratregy
 enum AnnealType { ANNEAL_NONE, ANNEAL_SCAN, ANNEAL_POWERAUTO, ANNEAL_LOGAUTO, ANNEAL_POWER };
@@ -336,6 +345,9 @@ enum StoreType { POPNUM_STORE, POPCOMBW_STORE, POPCOMB_STORE,EXP_FE_STORE, EXP_I
 
 enum TotalObsType { EVENT_TOTAL, OBS_TOTAL, ILLEGAL_TRANS_TOTAL};
 
+enum TransNormDistType { EXP_DIST, NORM_DIST};
+
+enum ParamDirectSampleType { MARKOV_RATE_DS, MARKOV_POP_RATE_DS, EXP_RATE_NM_DS, EXP_MEAN_NM_DS, GAMMA_MEAN_DS, GAMMA_CV_DS, ERLANG_MEAN_DS, LOG_NORMAL_MEAN_DS, LOG_NORMAL_CV_DS, WEIBULL_SCALE_DS, NOT_SET_DS}; 
 
 /************************** Numeric constants ******************************/
 
@@ -394,6 +406,8 @@ const auto REGRAFT_HASH_MULT = 2*REGRAFT_HASH_SHIFT;
 const auto REGRAFT_START_SEARCH_MAX = 10u;        // Used to speed up sampling 
 const auto REGRAFT_THRESH = 0.9999;               // Threshold used for sampling
 const auto REGRAPH_SAMPLER_MIN = 10u;             // Minimum number of elements in sampler
+
+const auto DIRECT_LOOP = 20u;                     // Number of loops for direct sampling
 
 const auto MEM_FRAC_MAX = 0.8;                    // Maximum fraction of memory usable
 const auto MEM_FREE_MIN = 0.1;                    // Minimum fraction of memory available
@@ -479,6 +493,7 @@ const auto TRUNC_MAX = 40u;                       // Truncates strings longer th
 
 const auto PHI_LIM = 1.0;                         // The final inverse temperature
 
+const auto PROB_AC_THIN = 50;                     // How often acceptance probabilities are calculated
 const auto CHECK_THIN = 20u;                      // Determines how often MCMC is checked
 const auto SD_MIN = TINY;                         // The minimum value for sd
 const auto SD_MAX = LARGE;                        // The maximum value for sd
@@ -611,10 +626,10 @@ const vector <string> must_term_str = { "simulation","sim","inference","inf","po
 const vector< vector <string> > escape_char {{"\\alpha","α"},{"\\beta","β"},{"\\gamma","γ"},{"\\Gamma","Γ"},{"\\delta","δ"},{"\\Delta","Δ"},{"\\epsilon","ε"},{"\\zeta","ζ"},{"\\eta","η"},{"\\Eta","Η"},{"\\theta","θ"},{"\\Theta","Θ"},{"\\iota","ι"},{"\\kappa","κ"},{"\\lambda","λ"},{"\\Lambda","Λ"},{"\\mu","μ"},{"\\nu","ν"},{"\\xi","ξ"},{"\\Xi","Ξ"},{"\\omicron","ο"},{"\\pi","π"},{"\\Pi","Π"},{"\\rho","ρ"},{"\\sigma","σ"},{"\\tau","τ"},{"\\upsilon","υ"},{"\\phi","φ"},{"\\Phi","Φ"},{"\\chi","χ"},{"\\psi","ψ"},{"\\Psi","Ψ"},{"\\omega","ω"},{"\\Omega","Ω"},{"\\sum","Σ"},{"\\int","∫"}};
 	
 // These lists are used to read and write proposal information
-const vector <PropType> prop_info_list = { PARAM_PROP,LOG_PARAM_PROP,BERNOULLI_PROP,DET_PARAM_PROP,DET_LOG_PARAM_PROP,DET_BERNOULLI_PROP,DET_IC_POP_PROP,DET_IC_POPTOTAL_PROP,DET_IC_RESAMP_PROP,MBP_PROP,LOG_MBP_PROP,MBP_BERNOULLI_PROP,MBPII_PROP,MBP_IC_POP_PROP,MBP_IC_POPTOTAL_PROP,MBP_IC_RESAMP_PROP,IND_ADD_REM_PROP,IE_PROP,IE_VAR_PROP,IE_COVAR_PROP,IE_VAR_CV_PROP,POP_ADD_REM_LOCAL_PROP,POP_IC_LOCAL_PROP,POP_END_LOCAL_PROP,POP_SINGLE_LOCAL_PROP,POP_IC_PROP,POP_IC_SWAP_PROP,TRANS_TREE_MUT_LOCAL_PROP,IND_EVENT_TIME_PROP,IND_MULTI_EVENT_PROP,IND_EVENT_ALL_PROP,IND_OBS_RESIM_PROP,IND_OBS_SAMP_PROP,IND_OBS_RESIM_SINGLE_PROP};
+const vector <PropType> prop_info_list = { PARAM_PROP,DIRECT_SAMPLE_PROP,LOG_PARAM_PROP,BERNOULLI_PROP,DET_PARAM_PROP,DET_LOG_PARAM_PROP,DET_BERNOULLI_PROP,DET_IC_POP_PROP,DET_IC_POPTOTAL_PROP,DET_IC_RESAMP_PROP,MBP_PROP,LOG_MBP_PROP,MBP_BERNOULLI_PROP,MBPII_PROP,MBP_IC_POP_PROP,MBP_IC_POPTOTAL_PROP,MBP_IC_RESAMP_PROP,IND_ADD_REM_PROP,IE_PROP,IE_VAR_PROP,IE_COVAR_PROP,IE_VAR_CV_PROP,POP_ADD_REM_LOCAL_PROP,POP_IC_LOCAL_PROP,POP_END_LOCAL_PROP,POP_SINGLE_LOCAL_PROP,POP_IC_PROP,POP_IC_SWAP_PROP,TRANS_TREE_MUT_LOCAL_PROP,IND_EVENT_TIME_PROP,IND_EVENT_RESAMPLE_PROP,IND_MULTI_EVENT_PROP,IND_EVENT_ALL_PROP,IND_OBS_RESIM_PROP,IND_OBS_SAMP_PROP,IND_OBS_RESIM_SINGLE_PROP};
 
 // This must match prop_info_list
-const vector <string> prop_info_str = {"param","log-param","bernoulli","param (determinisitic)","log-param (determinisitic)","bernoulli (determinisitic)","ic_pop (determinisitic)","ic_poptot (determinisitic)","ic_resamp (determinisitic)","mbp","log-mbp","bernoulli_mbp","mbpII","mbp_ic_pop","mbp_ic_poptot","mbp_ic_resamp","ind_add_rem","ie","ie_var","ie_covar","ie_var_cv","pop_add_rem_local","pop_ic_local","pop_end_local","pop_single_local","pop_ic","pop_ic_swap","trans_tree_mut_local","ind_event_time","ind_multi_event","ind_event_all","ind_obs_resim","ind_obs_samp","ind_obs_resim_single"};
+const vector <string> prop_info_str = {"param","direct-sample","log-param","bernoulli","param (determinisitic)","log-param (determinisitic)","bernoulli (determinisitic)","ic_pop (determinisitic)","ic_poptot (determinisitic)","ic_resamp (determinisitic)","mbp","log-mbp","bernoulli_mbp","mbpII","mbp_ic_pop","mbp_ic_poptot","mbp_ic_resamp","ind_add_rem","ie","ie_var","ie_covar","ie_var_cv","pop_add_rem_local","pop_ic_local","pop_end_local","pop_single_local","pop_ic","pop_ic_swap","trans_tree_mut_local","ind_event_time","ind_resample_event","ind_multi_event","ind_event_all","ind_obs_resim","ind_obs_samp","ind_obs_resim_single"};
  
 	
 /************************** Object constants ******************************/

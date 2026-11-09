@@ -1283,6 +1283,8 @@ void State::check_pop_like(unsigned int p, string ref)
 					}
 				}
 				*/
+				cout << ssp.Li_markov_pop[tr][ti] << " " << Li_markov_pop_store[tr][ti] << " j" << endl;
+				cout << sp.tra_gl[tr].name << " " << ti << " tr" << endl;
 				add_alg_warn("Li mark prob");
 			}
 		}
@@ -2591,6 +2593,7 @@ void State::add_alg_warn(string te)
 		cout << "warning create termination" << endl;
 		emsg(te+" ALG WARNING"); 
 	}
+	
 	if(debugging) emsg(te+" ALG WARNING"); 
 	
 	add_alg_warning(te,sample,alg_warn);

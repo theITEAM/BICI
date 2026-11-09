@@ -40,7 +40,7 @@ bool com_op = false;                                 // Set to true for command 
 #include "extend.hh"
 #include "mpi.hh"
 #include "lzw.hh"
-#include "validation.hh"
+#include "sim_study.hh"
 
 vector <BICITag> get_tags(vector <string> &sec, Operation &mode, ExtFactor &ext_factor, string &file, vector <string> &data_sim_lines, string &spec_file, bool &no_question, bool &test);
 
@@ -93,29 +93,29 @@ int main(int argc, char** argv)
 	switch(mode){
 	case TORNADO_SETUP:
 		{
-			Validation valid;
-			valid.tornado_setup(spec_file,ext_factor,file);
+			SimStudy sim_study;
+			sim_study.tornado_setup(spec_file,ext_factor,file);
 		}
 		return 0;
 		
 	case TORNADO_RESULT:
 		{
-			Validation valid;
-			valid.tornado_result(spec_file,ext_factor,no_question,file);
+			SimStudy sim_study;
+			sim_study.tornado_result(spec_file,ext_factor,no_question,file);
 		}
 		return 0;
 		
 	case SCAN_SETUP:
 		{
-			Validation valid;
-			valid.scan_setup(spec_file,ext_factor,file);
+			SimStudy sim_study;
+			sim_study.scan_setup(spec_file,ext_factor,file);
 		}
 		return 0;
 		
 	case SCAN_RESULT:
 		{
-			Validation valid;
-			valid.scan_result(spec_file,ext_factor,no_question,file);
+			SimStudy sim_study;
+			sim_study.scan_result(spec_file,ext_factor,no_question,file);
 		}
 		return 0;
 	

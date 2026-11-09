@@ -106,6 +106,8 @@ class Model                                // Stores information about the model
 		vector < vector <string> > ind_key_store; // Converts from number to name
 		vector <Sample> sample;                // Stores inferred state (used for PPC/EXT/DATA_SIM)
 		
+		vector <DirectSampleInfo> direct_sample; // Stores information about parameters directly sampled
+		
 		vector <TerminalInfo> terminal_info;   // Loaded proposal information [chain]
 		
 		Operation mode;                        // SIM for simulation, INF for inference, PPC for post sim
@@ -201,10 +203,11 @@ class Model                                // Stores information about the model
 		void set_spec_precalc_time();
 		void create_precalc_derive();
 		unsigned get_ti_ref(const vector <unsigned int> &list, vector < vector <unsigned int> > &list_time, Hash &hash_list_time) const;
+		vector < vector < vector <unsigned int> > > get_me_tr() const;
 		void precalc_affectQ();
 		//vector <PopcombUpdate> get_popcomb_update(const vector <unsigned int> &list) const;
 		void add_dynamic_spline(const vector < vector <AffectQ> > &affectQ);
-		void add_affect_likeQ(unsigned int q, vector < vector <unsigned int> > &ti_ref_list, vector <bool> &map_pop, vector <bool> &map_popcombw, vector <bool> &map_popcomb, ParamVecEle &pvec, const vector <unsigned int> &affect_popcombw, const vector < vector < vector <unsigned int> > > &me_precalc, const vector < vector <AffectQ> > &affectQ, const vector < vector <unsigned int> > &list_time);
+		void add_affect_likeQ(unsigned int q, vector < vector <unsigned int> > &ti_ref_list, vector <bool> &map_pop, vector <bool> &map_popcombw, vector <bool> &map_popcomb, ParamVecEle &pvec, const vector <unsigned int> &affect_popcombw, const vector < vector < vector <unsigned int> > > &me_precalc, const vector < vector <AffectQ> > &affectQ, const vector < vector <unsigned int> > &list_time, const vector < vector < vector <unsigned int> > > &me_tr);
 		
 		void print_precalc() const;
 		vector <unsigned int> get_last_spline() const;
@@ -255,6 +258,7 @@ class Model                                // Stores information about the model
 		void obs_model_param_eqn(unsigned int eq_ref, ModelParam mod_param, vector <bool> &obs_eqn);
 		void assign_obs_model_param();
 		ParamBound param_bounds(const ParamRef &pr) const;
+		void set_param_direct_sample();
 	
 	private:
 		Hash hash_all_ind;                     // Stores individuals in a hash table

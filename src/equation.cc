@@ -3340,59 +3340,12 @@ double Equation::indfac(const Individual &ind) const
 	return num;
 }
 
-
+ 
 /// Determines if equation is linear in a given parameter (this is no longer used)
-bool Equation::param_linear(unsigned int th) const
+bool Equation::is_param_linear(unsigned int th) const
 {
-	if(false) cout << th << endl;
-	// This is only used for joint parameter/event proposals and these are turned off
-	/*
-	if(calcu.size() == 1){
-		const auto &ca = calcu[0];
-		if(ca.op == ADD || ca.op == MULTIPLY){ 	
-			if(ca.item.size() == 1){
-				const auto &it = ca.item[0];
-				
-	switch(ans.type){
-	case PARAMETER: case PARAMVEC:
-		if(ans.num == th) return true;
-		break;
-		
-	case REG:
-		{
-			const auto &last = calc[calc.size()-1];
-			if(last.reg_store != ans.num) emsg("Reg does not agree");
-			
-			switch(last.op){
-			case MULTIPLY:
-				for(const auto &it : last.item){
-					if(it.type == PARAMVEC && it.num == th) return true;
-				}
-				break;
-				
-			case ADD:
-				if(last.item.size() == 1){
-					const auto &it = last.item[0];
-					if(it.type == PARAMVEC && it.num == th) return true;
-				}
-				break;
-			
-			case DIVIDE:
-				{
-					const auto &it = last.item[0];
-					if(it.type == PARAMVEC && it.num == th) return true;
-				}
-				break;
-			
-			default: break;
-			}
-		}
-		break;
-		
-	default: break;
-	}
-	*/
-	return false; 
+	if(find_in(param_linear,th) != UNSET) return true;
+	return false;
 }
 	
 
@@ -3480,7 +3433,7 @@ void Equation::setup_references()
 	calculate_pop_ref();       
 	if(infection_trans || infection_trans_output) setup_comp_pref_convert();
 	set_time_vari();
-
+	
 	if(false){
 		print_calculation();
 		cout << param_ref.size() << " " << pop_ref.size() << " param pop" << endl;

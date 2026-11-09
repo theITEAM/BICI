@@ -2165,3 +2165,14 @@ function get_scroll_col(style,ov)
 	
 	return { c1:c1, c2:c2, c3:c3};
 }
+
+
+/// Gets the thickness of a line accounting for lab_sc
+function get_line_thick()
+{
+	let th = NORMLINE;
+	if(lab_sc > 1) th *= lab_sc;
+	
+	return th;
+}
+

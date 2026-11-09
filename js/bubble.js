@@ -1410,6 +1410,24 @@ function add_bubble_buts(lay)
 	case "PopSlice":
 		pop_slice_bubble();
 		break;
+	
+	case "FigureImage":
+		cont.dx = 9.5;
+		bubble_addtitle(cont,"Subfigure",{te:subfig_text});
+
+		{
+			let ac = "FigDown"; if(bu.i == 0) ac = undefined;
+			add_end_button(cont,"<<",ac,{i:bu.i});			
+		}
+		
+		add_end_button(cont,"Delete","FigDelete",{i:bu.i});		
+		
+		{
+			let figs = inter.figures;
+			let ac = "FigUp"; if(bu.i+1 == figs.fig[figs.sel].subfig.length) ac = undefined;
+			add_end_button(cont,">>",ac,{i:bu.i});		
+		}
+		break;
 		
 	default: error(bu.type+": Bubble Not recognised"); break;
 	}
@@ -2129,6 +2147,7 @@ function setup_bubble_back(cont)
 			let endb = cont.end_button[i];
 			let dx = nearest_pixel(3.5);
 			if(endb.te == "Calculate") dx = nearest_pixel(4.5);
+			if(endb.te == "<<" || endb.te == ">>" ) dx = nearest_pixel(2.5);
 			lay.add_button({te:endb.te, x:xx-dx, y:yy, dx:dx, dy:dy, ac:endb.ac, type:"BubbleEndBut", op:endb.op});
 			if(i == n-1){
 				inter.bubble.final_button = lay.but[lay.but.length-1];
@@ -2179,10 +2198,11 @@ function setup_bubble_back(cont)
 	let pa={}, pb={}, pc={};
 
 	switch(bu.type){
-	case "BayesFactor":  orient = "top"; break;
+	case "BayesFactor": orient = "top"; break;
 	case "AddSpecies": orient = "right"; break;
 	case "ClassTab": orient = "bottom"; break;
 	case "Settings": orient = "top"; break;
+	case "Menu": orient = "left"; break;
 		
 	case "AddButton":
 		if(bu.ac == "AddClassification") orient = "bottom";

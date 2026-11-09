@@ -11,8 +11,11 @@ using namespace std;
 class DataSim                              // Simulates data from state
 {	
 	public:
+		vector <ParamValPrior> param_val_prior;
+		
 		DataSim(Model &model, Output &output, bool sup_=false);
 		void run(string data_sim_line, unsigned int sim_sel, bool &replace_data);
+		void add_param_val_prior();
 		void check_replace(bool replace_data) const;
 		void del(string data_sim_line);
 		void show() const;
@@ -25,7 +28,6 @@ class DataSim                              // Simulates data from state
 		CommandLine line;
 		string tag_find;
 		string data_sim_line_store;
-		vector <ParamValPrior> param_val_prior;
 		
 		void set_tag_value(string st, string val);
 		string get_tag_value(string st);

@@ -482,7 +482,7 @@ function import_data_table_command(cname)
 		break;
 	} 
 	
-	//data_source_check_error("import",so)
+	data_source_check_error("import",so)
 
 	edit_source.info.imp = true;
 	data_source("Add",edit_source);
@@ -722,9 +722,9 @@ function camera_command()
 function warning_command(type)
 {
 	let warn = get_tag_value("text"); if(warn == "") cannot_find_tag();
-	
+
 	warn = text_from_file(warn);
-	
+
 	if(warn.length > 0 && warn.substr(warn.length-1,1) == "\n"){
 		warn = warn.substr(0,warn.length-1);
 	}
@@ -2878,6 +2878,54 @@ function trans_diag_command(line)
 	let ch = get_chain_value();
 	
 	read_trans_diag(ch,fi,inf_result_import,line);
+}
+
+
+/// Loads up date from simulation study runs
+function sim_study_data_command()
+{	
+	let file = get_tag_value("file");
+	if(file == "") cannot_find_tag();
+	let fi = get_fi(file);
+	
+	let graph_list=[];
+	
+	let lines = fi.te.split("\n");
+
+	for(let li = 0; li < lines.length; li++){
+		let lin = lines[li].trim();
+		if(lin != ""){
+			let spl = lin.split("|");
+			
+			let i = 0;
+			
+			let gr = {x_label:spl[i], y_label:spl[i+1], xmin:spl[i+2], xmax:spl[i+3], ymin:spl[i+4], ymax:spl[i+5], ele:[]};
+			
+			i += 6;
+			
+			let nel = Number(spl[i]); i++;
+			
+			for(let j = 0; j < nel; j++){
+				let el = {type:spl[i], col:spl[i+1], lw:spl[i+2], line_type:spl[i+3], point_type:spl[i+4], key:spl[i+5], pos:[]};
+				i += 6;
+				
+				let np = Number(spl[i]); i++;
+			
+				for(let k = 0; k < np; k++){
+					let po = {x:spl[i], y:spl[i+1], min:spl[i+2], max:spl[i+3]};
+					i += 4;
+					el.pos.push(po);
+				}
+				
+				gr.ele.push(el);
+			}
+			
+			if(i+1 != spl.length) prr("size problem");
+			graph_list.push(gr);
+		}
+	}
+	
+	model.sim_study_data = graph_list;
 }
 
 

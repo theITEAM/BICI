@@ -4,8 +4,43 @@
 /// Generates content for the right bar
 function right_menu_buts(lay)
 {	
-	let type = lay.op.type;
+	if(tab_name() == "Sim. Study"){
+		let x = 1, y = 1, dx = 2, dy = 2;
+		let ac_left = "LeftValid";
+		let ac_right = "RightValid";
+		if(model.sim_study_data.length <= 1){ ac_left = undefined; ac_right = undefined;}
+		lay.add_button({x:x, y:y, dx:dx, dy:dy, type:"LeftButton", ac:ac_left});
+		lay.add_button({x:x+dx+1, y:y, dx:dx, dy:dy, type:"RightButton", ac:ac_right});
+		return;
+	}
+
+	if(tab_name() == "Figures"){
+		let x = 1, y = 1, dx = 2, dy = 2;
+		let ac_left = "LeftFig";
+		let ac_right = "RightFig";
+		if(inter.figures.fig.length <= 1){ ac_left = undefined; ac_right = undefined;}
+		lay.add_button({x:x, y:y, dx:dx, dy:dy, type:"LeftButton", ac:ac_left});
+		lay.add_button({x:x+dx+1, y:y, dx:dx, dy:dy, type:"RightButton", ac:ac_right});
 	
+		y += 4;
+		
+		let ddx = right_menu_width-1.6;
+		lay.add_button({te:"Columns:", x:0.1, y:y, dx:ddx, dy:0.8, type:"InputBoxName", back_col:WHITE});
+		y += 0.9;
+		
+		let pos=[];
+		for(let c = 1; c <= 4; c++){
+			pos.push({te:String(c)});
+		}
+		
+		let figs = inter.figures;
+	
+		lay.add_dropdown(0.1,y,ddx,10,figs.fig[figs.sel].ncol,pos);
+	
+		return;
+	}
+	
+	let type = lay.op.type;
 	let dygap = 0;
 	
 	let rpf; if(type != "GraphView") rpf = get_inf_res().plot_filter;
@@ -489,7 +524,7 @@ function rightbot_menu_buts(lay)
 	let key = inter.graph.op.key;
 	
 	if(key != undefined && inter.graph.init == true){
-		let dy = 1.2;
+		let dy = 1.2*lab_sc;
 
     let y = lay.dy-key.length*dy-4; 
 		if(y < 0) y = 0;

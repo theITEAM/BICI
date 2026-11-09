@@ -6,6 +6,13 @@
 // working on windows 11/03/26
 
 TO DO  
+- read grants paper
+- sort out jamies errors
+GE1.1 extend not working
+D2.4 get direct samplign working
+F1.5 not working
+
+
 - SIR model
 - SEIR model
 

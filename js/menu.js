@@ -45,7 +45,7 @@ function initialise_pages()
 		sub.push({name:"Parameters", sub:[]});
 		
 		sub.push({name:"Run", sub:[]});
-		
+	
 		if(model.sim_res.on == true){
 			sub.push({name:"Results", sub:[]});
 		
@@ -142,6 +142,14 @@ function initialise_pages()
 		}
 	}
 	
+	if(model.sim_study_data){
+		page.push({name:"Sim. Study", sub:[]});
+	}
+
+	if(inter.figures.fig.length > 0){
+		page.push({name:"Figures", sub:[]});
+	}
+		
 	set_page_index(page);
 	
 	inter.page = page;
@@ -294,53 +302,55 @@ function add_menu_buts(lay)
 		let pag = inter.page[p];
 
 		let ac;
-		if((p == 0 || model.start) && p != inter.pa) ac = "Tab";
-	
-		lay.add_button({te:pag.name, x:0, y:y, dx:dx, dy:ddy, ac:ac, type:"Tab", val:p}); 
-		y += ddy; 
-		y += dby;
-		if(p == inter.pa && pag.sub.length > 0){	
-			y += 0.5*dby;		
-			for(let s = 0; s < pag.sub.length; s++){
-				let sub = pag.sub[s];
-			
-				let xx = 0.7;
-			
-				let acsub; if(s != pag.index) acsub = "PageSub";
-				lay.add_button({te:sub.name, x:xsub, y:y, dx:dx-xsub, dy:dysub, ac:acsub, type:"PageSub", val:s});
-				y += dysub;
+		if((p == 0 || model.start || pag.name == "Figures") && p != inter.pa) ac = "Tab";
+		
+		if(ac != undefined || p == inter.pa){
+			lay.add_button({te:pag.name, x:0, y:y, dx:dx, dy:ddy, ac:ac, type:"Tab", val:p}); 
+			y += ddy; 
+			y += dby;
+			if(p == inter.pa && pag.sub.length > 0){	
+				y += 0.5*dby;		
+				for(let s = 0; s < pag.sub.length; s++){
+					let sub = pag.sub[s];
 				
-				if(s == inter.page[inter.pa].index && sub.sub.length > 0){
-					y += dby;
-					for(let ss = 0; ss < sub.sub.length; ss++){
-						let subsub = sub.sub[ss];
-						
-						if(subsub.name == "Add species"){
-							lay.add_button({te:"Add species", x:xx, y:y, dx:dx-xx, dy:dysubsub, ac:"AddSpecies", type:"AddSpecies", val:s});
-						}
-						else{
-							let acsubsub = "PageSubSub";
+					let xx = 0.7;
 				
-							lay.add_button({p:ss, te:subsub.name, x:xsubsub, y:y, dx:dx-xsubsub, dy:dysubsub, ac:acsubsub, type:"PageSubSub", val:ss});
-						}
-						
-						y += dysubsub;
-						
-						if(sub.name != "Compartments" && subsub.sub && ss == sub.index && subsub.sub.length > 1){
-							for(let sss = 0; sss < subsub.sub.length; sss++){
-								let subsubsub = subsub.sub[sss];
-								lay.add_button({p:sss, te:subsubsub.name, x:xsubsubsub, y:y, dx:dx-xsubsubsub, dy:dysubsub, ac:"PageSubSubSub", type:"PageSubSubSub", val:sss});
-								y += dysubsub;
+					let acsub; if(s != pag.index) acsub = "PageSub";
+					lay.add_button({te:sub.name, x:xsub, y:y, dx:dx-xsub, dy:dysub, ac:acsub, type:"PageSub", val:s});
+					y += dysub;
+					
+					if(s == inter.page[inter.pa].index && sub.sub.length > 0){
+						y += dby;
+						for(let ss = 0; ss < sub.sub.length; ss++){
+							let subsub = sub.sub[ss];
+							
+							if(subsub.name == "Add species"){
+								lay.add_button({te:"Add species", x:xx, y:y, dx:dx-xx, dy:dysubsub, ac:"AddSpecies", type:"AddSpecies", val:s});
+							}
+							else{
+								let acsubsub = "PageSubSub";
+					
+								lay.add_button({p:ss, te:subsub.name, x:xsubsub, y:y, dx:dx-xsubsub, dy:dysubsub, ac:acsubsub, type:"PageSubSub", val:ss});
+							}
+							
+							y += dysubsub;
+							
+							if(sub.name != "Compartments" && subsub.sub && ss == sub.index && subsub.sub.length > 1){
+								for(let sss = 0; sss < subsub.sub.length; sss++){
+									let subsubsub = subsub.sub[sss];
+									lay.add_button({p:sss, te:subsubsub.name, x:xsubsubsub, y:y, dx:dx-xsubsubsub, dy:dysubsub, ac:"PageSubSubSub", type:"PageSubSubSub", val:sss});
+									y += dysubsub;
+								}
 							}
 						}
+						
+						if(s != pag.sub.length-1)	y += nearest_pixel(0.5);
 					}
-					
-					if(s != pag.sub.length-1)	y += nearest_pixel(0.5);
+					y += dby;
 				}
-				y += dby;
 			}
+			y += dby2;
 		}
-		y += dby2;
 	}
 }
 
@@ -405,6 +415,20 @@ function drop_menu(cont,lay)
 	if(find(inter.layer,"name","TableContent") != undefined) table_show = true; 
 	
 	switch(bub.mode){
+	case "TextSizeOptions":
+		{
+			let dx = 7;
+			cont.dx = dx;
+			bubble_addtitle(cont,"Text size",{te:textsize_text});
+			bubble_addradio(cont,0,"Small","Small",inter.text_size_radio);
+			bubble_addradio(cont,0,"Normal","Normal",inter.text_size_radio); 
+			bubble_addradio(cont,0,"Large","Large",inter.text_size_radio);
+			
+			add_end_button(cont,"Apply","ApplyTextSize");
+			return;
+		}
+		break;
+		
 	case "SaveOptions":
 		{
 			let dx = 10, dy = 1.2;
@@ -540,8 +564,8 @@ function drop_menu(cont,lay)
 	{
 		let sub = [];
 		sub.push({te:"Load", ac:"Load"});
-		let active; if(inter.file_store.filename == "") active = false;
-		sub.push({te:"Save", ac:"Save", active:active});
+		let active_save; if(inter.file_store.filename == "") active_save = false;
+		sub.push({te:"Save", ac:"Save", active:active_save});
 		sub.push({te:"Save As...", ac:"SaveAs", active:active_mod});
 		
 		{
@@ -559,22 +583,23 @@ function drop_menu(cont,lay)
 			sub.push({te:"Save Post. Sim.", ac:ac});
 		}
 
-		{
-			sub.push({te:"View Code", ac:"ViewCode", active:active_mod});
-		}
 		
 		menu.push({te:"File",sub:sub, help:file_text});
 	}
 	
+	let fig_on = false;
+	if(tab_name() == "Figure") fig_on = true;
+
+	let active_im = false; 
+	if(graph_show || table_show) active_im = true;
+	if(model.get_show_model()) active_im = true;
+	
 	{
 		let sub = [];
-		
-		let active = false; 
-		if(graph_show || table_show) active = true;
-		if(model.get_show_model()) active = true;
-		
-		sub.push({te:"Print", ac:"PrintGraph", active:active});
-		sub.push({te:"Image (.png)", ac:"ExportGraph", active:active});
+	
+		sub.push({te:"Print", ac:"PrintGraph", active:active_im});
+		let aci = active_im; if(fig_on) aci = false;
+		sub.push({te:"Image (.png)", ac:"ExportGraph", active:aci});
 		
 		let active_video = false;	
 		if(find(inter.layer,"name","AnimControls") != undefined) active_video = true;
@@ -583,7 +608,7 @@ function drop_menu(cont,lay)
 		
 		let ac = "ExportTable";
 
-		active = false;
+		let active_tab = false;
 		for(let l = 0; l < inter.layer.length; l++){
 			switch(inter.layer[l].name){
 			case "TableContent": 
@@ -591,40 +616,73 @@ function drop_menu(cont,lay)
 			case "CreateEditTableContent":
 			case "CreateEditParamContent":
 			case "CreateEditAmatrixContent":
-				active = true;
+				active_tab = true;
 				ac = "ExportTableContent"
 				break;
 			}
 		}
 	
 		if(model.get_show_model()){
-			active = true;
+			active_tab = true;
 			ac = "ExportTableModel";
 		}
 		
 		if(graph_show){
 			if(inter.graph.type == "Matrix"){
-				active = true;
+				active_tab = true;
 				ac = "ExportMatrixTable";
 			}
 					
 			switch(inter.graph.data_group.length){
 			case 0: break;
-			case 1: active = true; ac = "ExportDataLine"; break;
-			default: active = true; ac = "SelectDataLine"; break;
+			case 1: active_tab = true; ac = "ExportDataLine"; break;
+			default: active_tab = true; ac = "SelectDataLine"; break;
 			}				
 		}
 		
-		sub.push({te:"Table (.csv)", ac:ac, active:active});
+		sub.push({te:"Table (.csv)", ac:ac, active:active_tab});
 		
-		active = false;
-		if(subtab_name() == "Results") active = true;
-		sub.push({te:"Params (.csv)", ac:"OutputParams", active:active});
-		sub.push({te:"States (.txt)", ac:"OutputStates", active:active});
+		let active_samp = false;
+		if(subtab_name() == "Results") active_samp = true;
+		sub.push({te:"Params (.csv)", ac:"OutputParams", active:active_samp});
+		sub.push({te:"States (.txt)", ac:"OutputStates", active:active_samp});
 		
 		menu.push({te:"Export",sub:sub, help:export_text});
 	}
 	
+	{
+		let sub = [];
+		
+		{
+			sub.push({te:"View Code", ac:"ViewCode", active:active_mod});
+		}
+		
+		{
+			sub.push({te:"Text Size", ac:"TextSize", active:true});
+		}
+	
+		menu.push({te:"View",sub:sub, help:view_text});
+	}
+	
+	{
+		let sub = [];
+	
+		{
+			sub.push({te:"Load", ac:"LoadFigures", active:true});
+		}
+		
+		{
+			let ac = true; if(inter.figures.fig.length == 0) ac = false;
+			sub.push({te:"Save", ac:"SaveFigures", active:ac});
+		}
+	
+		if(make_multi_fig && !fig_on){
+			sub.push({te:"Add to figure", ac:"AddToFig", active:active_im});
+		}
+		
+		menu.push({te:"Figures",sub:sub, help:figures_text});
+	}
+
 	cont.y -= 0.4;
 	for(let i = 0; i < menu.length; i++){
 		let te = menu[i].te;

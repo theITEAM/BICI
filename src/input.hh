@@ -94,11 +94,14 @@ class Input                                // Stores information about the model
 		Model &model;                          // References model such that it can be updated
 		Mpi &mpi;                              // Stores information about mpi
 		
+	public:
+		void remove_escape_char(string &te) const;
+		
+	private:
 		vector <CommandLine> extract_command_line(vector <string> lines);
 		void load_data_files(vector <CommandLine> &command_line);
-		void remove_escape_command_line(vector <CommandLine> &command_line) const;
 		void remove_escape_char_lines(vector <string> &lines) const; 
-		void remove_escape_char(string &te) const;
+		void remove_escape_command_line(vector <CommandLine> &command_line) const;
 		void replace_tri_brac(string &te) const;
 		//CommandLine get_command_tags(string trr, unsigned int line_num);
 		//CommandLine syntax_error() const;
@@ -224,6 +227,7 @@ class Input                                // Stores information about the model
 		void setup_obs_trans_is_one();
 		void setup_obs_trans();		
 		void bp_create_unset();
+		void convert_exp_mean_nm();
 		void markov_bp_convert();
 		void exp_nm_convert();
 		void setup_trans_infection();

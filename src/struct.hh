@@ -473,7 +473,6 @@ struct SpecPrecalc {               // Specifies which elements in precalc_ref ne
 };
 
 struct ParamVecEle {               // Stores information about an element in param vec
-	//string name;                     // The name of the parameter
 	unsigned int th;                 // The number of the parameter
 	unsigned int index;              // The index where to find 
 	unsigned int prior_ref;          // References the prior
@@ -483,6 +482,8 @@ struct ParamVecEle {               // Stores information about an element in par
 	bool prop_pos;                   // Set if it is possible for a proposal on this parameter
 	bool latin_sample;               // Determines if latin hypercube is used
 	bool strictly_positive;          // Determines if value is strictly positive
+	unsigned int direct_sample_ref;  // References informaiton if the parameter can be directly sampled
+	
 	vector <AffectLike> affect_like; // Determines how parameter affects likelihoods
 	
 	vector <unsigned int> pop_affect;     // Sets which popcomb are affected
@@ -1254,14 +1255,12 @@ struct MarkovEqn {                 // Stores information about the Markov equati
 	
 struct MarkovEqnVariation {        // Stores variation in Markov equations for a species
 	bool time_vari;                  // Determines if equation has time variation
-	//vector <IndTransRef> ind_tra;    // The individual transtions associated with equation 
 	double dt;                       // The timestep used for divisions (set to UNSET for no time)
 	
 	vector <double> value_t;         // The value of the equation for the division
 	
 	// Used in simulation
 	double value;                    // The value
-	//double indfac_sum;               // The sum of the potential individual effect acting on equation
 	
 	// Used in inference
 	vector <MEIndDiv> div;       // Information for each time division
@@ -2242,7 +2241,7 @@ struct IndList {                           // Stores individuals in a list
 	unsigned int i;
 };
 
-struct ExtinctInfo {                       // This is used to discard simulation which become exticnt under validation
+struct ExtinctInfo {                       // This is used to discard simulations which become extinct under simulation studies
 	ExtinctInfo(){ on = false;}
 	bool on;                                 // Determines if extinction criterion is met 
 	string trans;                            // The name of the infection transition  
@@ -2259,6 +2258,7 @@ struct SpecInfo {                          // Stores information about scanning 
 	bool log_plot_on;                        // Determines how plots are made      
 	bool data_param;                         // Set if the parameter appears in the data specification
 	bool para;                               // Determines if results done in parallel
+	string suffix;                           // Any string added onto the the simulation study directory name
 	ExtinctInfo extinct_info;                // Information about stopping epidemic extinction
 	vector <double> value_sim;               // The values the parameter takes	
 	vector <string> data_sim;                // Stores lines which define data
@@ -2561,7 +2561,7 @@ struct NormalIntSampler {                // Used to sample from the integer norm
 	double prob(unsigned int i) const;
 };
 
-struct ValidRun {                        // Used for tornado or scan results
+struct SimStudyRun {                     // Used for tornado or scan results
 	string file;                           // The file name
 	vector <string> data_sim_lines;        // The data commands used to generate data
 };
@@ -2584,3 +2584,56 @@ struct ParamBound {                      // Sets the bound a parameter can have
 	double max;                            // Maximum
 };
 
+struct GraphPos {                        // Graph position
+	double x;                              // The x and y position on a graph
+	double y;
+ 	double min;                            // Minimum and maximum (for error bars)
+	double max;
+};
+
+struct GraphElement {
+	GraphElement(){ mincol = UNSET; maxcol = UNSET;}
+	string file;
+	GraphType type;
+	string col;
+	unsigned int lw;
+	LineType line_type;
+	PointType point_type;
+	string key;
+	unsigned int xcol, ycol, mincol, maxcol;
+	vector <GraphPos> pos;
+};
+
+struct Graph {                           // Stores graphs (for simulation study plots)
+	string x_label;                        // The x label
+	string y_label;                        // The y label
+	
+	double xmin, xmax, ymin, ymax;         
+	vector <GraphElement> ele;
+	
+	void add_line(string file, unsigned int xcol, unsigned int ycol, unsigned int lw, LineType line_type, string col, string key);
+	void add_point(string file, unsigned int xcol, unsigned int ycol, unsigned int lw, PointType point_type, string col, string key);
+	void add_xerror(string file, unsigned int xcol, unsigned int ycol, unsigned int mincol, unsigned int maxcol, unsigned int lw, LineType line_type, string col, string key);
+	void add_yerror(string file, unsigned int xcol, unsigned int ycol, unsigned int mincol, unsigned int maxcol, unsigned int lw, LineType line_type, string col, string key);
+};
+
+struct TransNormDist {                   // Used to approximaate the trasition event distribution 
+	TransNormDistType type;                // The type (EXP_DIST or NORN_DIST)
+	double mean;                           // The mean of the normal
+	double sd;                             // The standard deviation of the normal
+	double grad;                           // The gradient for exponent8ial
+	bool ind_mod;                          // Determines if individual modification
+	bool on;	                             // Switched on (only if not time dependend)
+};
+
+struct ProbAcTrace {                     // Acceptance probability trace plot
+	vector <string> head; 
+	vector < vector <double> > value;
+};
+
+struct DirectSampleInfo {                // Stores information about parameters which can be directly sampled
+	ParamDirectSampleType type;            // The type of direct sample (e.g. gamma mean)
+	unsigned int p;                        // The species
+	unsigned int second_param_eqn;         // Equation used for second parameter
+	vector <unsigned int> list;            // List of non-markovian transitions
+};

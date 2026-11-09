@@ -339,6 +339,8 @@ Input::Input(Model &model, string file, unsigned int seed, Mpi &mpi, bool sup_) 
 	
 	print_diag("loaded3");
 	
+	if(false) convert_exp_mean_nm();    // Converts from EXP_MEAN to EXP_MEAN_NM TURN OFF
+	
 	markov_bp_convert();               // If all branches are rates then removes branching
 
 	print_diag("loaded4");
@@ -362,7 +364,7 @@ Input::Input(Model &model, string file, unsigned int seed, Mpi &mpi, bool sup_) 
 	print_diag("loaded8");
 
 	for(auto &sp : model.species){	
-		sp.initialise_data(model.mode);            // Extracts data structures from data sources
+		sp.initialise_data(model.mode);  // Extracts data structures from data sources
 		for(const auto &wa : sp.warn) alert_line(wa.te,wa.line_num);    
 	}
 	
@@ -464,7 +466,7 @@ Input::Input(Model &model, string file, unsigned int seed, Mpi &mpi, bool sup_) 
 	
 	print_diag("h1l");
 	
-	//exp_nm_convert();                  // If doesn't contain a population then EXP_RATE -> EXP_RATE_NM
+	if(false) exp_nm_convert();        // If doesn't contain a population then EXP_RATE -> EXP_RATE_NM     TURN OFF
 	
 	print_diag("h1m");
 	
@@ -555,11 +557,15 @@ Input::Input(Model &model, string file, unsigned int seed, Mpi &mpi, bool sup_) 
 	
 	set_eqn_ind_eff_exist();           // Sets if ind_eff exist in equations
 
-	//set_pop_speedup();                 // Sets speedup for update_ind when population is changed
+	//set_pop_speedup();                // Sets speedup for update_ind when population is changed
  	
 	print_diag("h15");
-	
+		
 	percentage(75,100,sup);
+
+	for(auto &eqn : model.eqn){         // Sets up linear factors for equations
+		eqn.set_linear_param();
+	}	
 
 	model.create_precalc_equation();    // Extracts precalculations (for non-population parts of equations)
 
@@ -711,10 +717,12 @@ Input::Input(Model &model, string file, unsigned int seed, Mpi &mpi, bool sup_) 
 	
 	set_param_state_output();                  // Determines which parameters are output in state
 
-	//set_omega_fl();                            // Sets a flag if param in in omega
+	model.set_param_direct_sample();    // Works out which parameters can be directly sampled from
+	
+	//set_omega_fl();                          // Sets a flag if param in in omega
 	
 	if(model.trans_tree){
-		set_inf_cause();                           // Ref to see the population which causes infection 
+		set_inf_cause();                         // Ref to see the population which causes infection 
 	}
 	
 	if(model.mode == PPC && model.sample.size() == 0){
@@ -929,7 +937,7 @@ void Input::remove_escape_char_lines(vector <string> &lines) const
 
 /// Adds text escape characters
 void Input::remove_escape_char(string &te) const
-{
+{ 
 	string str = "〈";
 	vector <string> str_list;
  
@@ -983,7 +991,7 @@ void Input::alert(string st)
 /// Adds a new error message to the list
 void Input::add_error_mess(unsigned int line_num, string st, ErrorType type)
 {
-	if(type == ERROR_WARNING && sup) return; // Suppresses warning under validation
+	if(type == ERROR_WARNING && sup) return; // Suppresses warning under simulation study
 	
 	add_full_stop(st);
 	
@@ -1615,6 +1623,7 @@ void Input::create_param_vector()
 							}
 						}
 						pr.ppc_resample = false;
+						pr.direct_sample_ref = UNSET;
 						
 						pr.spline_ref = UNSET;
 						pr.ref = UNSET;

@@ -1103,15 +1103,14 @@ bool Input::transition_command2(vector <Tag> &tags)
 	
 	case GAMMA:
 		{
-			tra.dist_param.push_back(he(add_equation_info(trans_def.mean,TRANS_MEAN,p,cl)));
+			tra.dist_param.push_back(he(add_equation_info(trans_def.mean,TRANS_NM_MEAN,p,cl)));
 			tra.dist_param.push_back(he(add_equation_info(trans_def.cv,TRANS_CV,p,cl)));
 		}
 		break;
 		
 	case ERLANG:
 		{
-			tra.dist_param.push_back(he(add_equation_info(trans_def.mean,TRANS_MEAN,p,cl)));
-			
+			tra.dist_param.push_back(he(add_equation_info(trans_def.mean,TRANS_NM_MEAN,p,cl)));
 			
 			auto num = number(trans_def.shape);
 			
@@ -1125,7 +1124,7 @@ bool Input::transition_command2(vector <Tag> &tags)
 		
 	case LOG_NORMAL:
 		{
-			tra.dist_param.push_back(he(add_equation_info(trans_def.mean,TRANS_MEAN,p,cl)));
+			tra.dist_param.push_back(he(add_equation_info(trans_def.mean,TRANS_NM_MEAN,p,cl)));
 			tra.dist_param.push_back(he(add_equation_info(trans_def.cv,TRANS_CV,p,cl)));
 		}
 		break;
@@ -1148,7 +1147,7 @@ bool Input::transition_command2(vector <Tag> &tags)
 			ss << fixed << std::setprecision(16);
 			ss << period;
 			 
-			tra.dist_param.push_back(he(add_equation_info(ss.str(),TRANS_MEAN,p,cl)));
+			tra.dist_param.push_back(he(add_equation_info(ss.str(),TRANS_NM_MEAN,p,cl)));
 		}
 		break;
 	}
