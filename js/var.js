@@ -22,8 +22,11 @@ let inter=                                         // Dynamic variables related 
 	mp4quality_radio: { value:"Low"},                // The default quality for mp4    
 	fps: 25,                                         // The frames per second for mp4
 	
-	text_size_radio:{ value:"Normal"},               // Size of text in the interface
-		
+	text_size_radio: { value:"Normal"},              // Size of text in the interface
+	                  
+	report_res:{te:"Normal", no_close:true,             // Resolution for report
+	pos:[{te:"Normal", no_close:true},{te:"High", no_close:true}]},
+	
 	mx:undefined,                                    // Position of the mouse
 	my:undefined,
 	

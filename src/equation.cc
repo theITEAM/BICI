@@ -51,7 +51,7 @@ Equation::Equation(EquationInfo &eqi, unsigned int tif, const vector <SpeciesSim
 	//te_raw = add_escape_char(eqi.te_raw);
 	sp_p = eqi.p; 
 	sp_cl = eqi.cl; 
-	
+		
 	lin.on = false;
 	
 	{ // For observations at the end shifts the evaluation to the last time step
@@ -94,7 +94,7 @@ Equation::Equation(EquationInfo &eqi, unsigned int tif, const vector <SpeciesSim
 	auto op = extract_operations();                  // Extracts the operations in the 	expression
 	if(warn != "") return;
 	
-	//print_operations(op);
+	//print_operations(op); 
 	
 	te = "";
 
@@ -128,7 +128,9 @@ Equation::Equation(EquationInfo &eqi, unsigned int tif, const vector <SpeciesSim
 	if(timer_on) timer[4] += clock();
 
 	//if(type == DERIVE_EQN){ cout << "simp1" << endl; print_operations(op);}
-	 
+	
+	//print_operations(op); //emsg("do");}
+	
 	if(timer_on) timer[5] -= clock();
 	simplify_operations(op);                         // Simplifies based on numerical 
 	if(timer_on) timer[5] += clock();
@@ -154,9 +156,10 @@ Equation::Equation(EquationInfo &eqi, unsigned int tif, const vector <SpeciesSim
 
 	if(warn != "") return; 
 	
+	//print_operations(op);
+	
 	calcu = create_calculation(op);                  // Works out the sequence of calculation to generate result
-
-
+	
 	if(warn != "") return; 
 	
 	if(plfl == true) print_calculation();
@@ -363,7 +366,7 @@ void Equation::print_operations(const vector <EqItem> &op) const
 {
 	cout << "List of operations:" << endl;
 	auto imax = op.size();
-	if(imax > 100) imax = 100;
+	if(imax > 100) imax = 100; 
   for(auto i = 0u; i < imax; i++){
 		const auto &it = op[i];
 		switch(it.type){

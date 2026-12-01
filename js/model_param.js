@@ -98,12 +98,16 @@ function add_param_mult_content(lay)
 			add_spline_options(x,y,lay,spl,te_si,te_fo);
 					
 			y += 2;
-		
-			if(add_view_button(par,w-4,y,i,lay,model)) w -= 4.5;
-		
+			
+			if(!get_report()){
+				if(add_view_button(par,w-4,y,i,lay,model)) w -= 4.5;
+			}
+			
 			display_constant(i,x,y,lay,w);
 			
-			lay.add_button({x:del_x, y:y+0.2, dx:del_dx, dy:del_dx, type:"Delete", i:i, ac:"DeleteParamMult"});
+			if(!get_report()){
+				lay.add_button({x:del_x, y:y+0.2, dx:del_dx, dy:del_dx, type:"Delete", i:i, ac:"DeleteParamMult"});
+			}
 			y += dy;
 		}
 	}
@@ -560,11 +564,13 @@ function add_spline_options(x,y,lay,spl,te_si,te_fo)
 	
 	lay.add_button({te:"TYPE:", x:x+1.8, y:y+0.3, dy:te_si, si:te_si, font:te_fo, type:"Text", col:BLACK});
 	
+	let op = {print:true};
+	
 	let xx = x+5;
-	lay.add_radio(xx,y,"Linear","Linear",rad); xx += 7;
-	lay.add_radio(xx,y,"Square","Square",rad); xx += 7;
-	lay.add_radio(xx,y,"Cubic +ve","Cubic +ve",rad); xx += 7;
-	lay.add_radio(xx,y,"Cubic","Cubic",rad); xx += 7;
+	lay.add_radio(xx,y,"Linear","Linear",rad,op); xx += 7;
+	lay.add_radio(xx,y,"Square","Square",rad,op); xx += 7;
+	lay.add_radio(xx,y,"Cubic +ve","Cubic +ve",rad,op); xx += 7;
+	lay.add_radio(xx,y,"Cubic","Cubic",rad,op); xx += 7;
 }
 
 					

@@ -108,7 +108,9 @@ void Output::init(const Input &input)
 		case INF: case EXT: lines_raw.push_back(new_lr(OUT_INF_BANNER)); break;
 		case PPC: lines_raw.push_back(new_lr(OUT_POST_SIM_BANNER)); break;
 		case DATA_SIM: case DATA_SHOW: case DATA_DEL: case DATA_CLEAR: break;
-		case TORNADO_SETUP: case TORNADO_RESULT: case SCAN_SETUP: case SCAN_RESULT: emsg("Not here"); break;
+		case TORNADO_SETUP: case TORNADO_RESULT: emsg("Not here"); break;
+		case SCAN_SETUP: case SCAN_RESULT: emsg("Not here"); break;
+		case SCAN2D_SETUP: case SCAN2D_RESULT: emsg("Not here"); break;
 		case COMPRESS: case DECOMPRESS: break;
 		case MODE_UNSET: break;
 		}
@@ -2380,18 +2382,19 @@ vector < vector < vector <Average> > > Output::setup_ie_average(bool &pred_acc_o
 	vector < vector < vector <Average> > > ie_average;
 	
 	if(!(model.mode == INF || model.mode == EXT)) return ie_average;
-	
-	pred_acc_on = true;
-	
+		
 	ie_average.resize(model.nspecies);
 	for(auto p = 0u; p < model.nspecies; p++){
 		const auto &sp = model.species[p];
 		ie_average[p].resize(sp.nindividual_obs);
-		for(auto i = 0u; i < sp.nindividual_obs; i++){
-			ie_average[p][i].resize(sp.ind_effect.size());
+		if(sp.ind_effect.size() > 0){
+			pred_acc_on = true;
+			for(auto i = 0u; i < sp.nindividual_obs; i++){
+				ie_average[p][i].resize(sp.ind_effect.size());
+			}
 		}
 	}
-	
+
 	return ie_average;
 }
 
@@ -2497,6 +2500,7 @@ void Output::end(string file, unsigned int total_cpu)
 				output_trace(ch,part,param_samp,fout);
 			}
 		}
+	
 		percentage(25,100,sup);
 		
 		vector <string> final_warning;
@@ -2540,17 +2544,16 @@ void Output::end(string file, unsigned int total_cpu)
 						}
 					}
 				}
-				
+			
 				number_part(part);
 				if(trans_diag_on){
 					trans_diag_add(trans_diag,part); 
 					output_trans_diag(ch,trans_diag,fout);
 				}
-				
-				if(pred_acc_on) update_ie_average(ie_average,part);
-								
+					
+				if(pred_acc_on) update_ie_average(ie_average,part);	
 				output_state(ch,part,fout);
-			} 
+			}
 		}
 		
 		if(!genetic_convergence){
@@ -3300,7 +3303,7 @@ void Output::output_state(unsigned int ch, const vector <Particle> &part, ofstre
 	auto content = state_head+state_out;
 	
 	auto content_st = content;
-	
+
 	auto enc = compress_content(content);
 	
 	if(sampledir != ""){
@@ -3347,6 +3350,7 @@ string Output::compress_content(string &content) const
 		content = encode(content);
 		return "compress=\"true\" ";
 	}
+
 	return "";
 }
 

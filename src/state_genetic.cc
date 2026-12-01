@@ -102,7 +102,7 @@ TransTreeChange State::update_tree(unsigned int p, unsigned int i, vector <Event
 				if(testing){
 					auto prob = prob_infection_source(ev,p);
 					if(dif(prob,probif,dif_thresh)){
-						emsg("Source sampler problem here");
+						emsg("Source sampler problem here"); 
 					}
 				}
 			
@@ -1221,7 +1221,9 @@ void State::minimise_mut_num()
 		if(difi(gen_dif_check,gen_dif)) emsg("gen_dif_prob");
 		
 		auto glike_check = likelihood_genetic_obs(gen_dif);
-		if(dif(glike_check,glike,0.1)) emsg("glike prob");
+		if(dif(glike_check,glike,0.1)){
+			emsg("glike prob");
+		}
 	}
 }
 

@@ -63,7 +63,7 @@ function check_param_complete()
 		
 		let th2 = find(model.param,"name",par.name);
 		if(th2 == undefined){
-			alert_line("Parameter "+par.full_name+" is not used in the model",par.import_line);
+			//alert_line("Parameter "+par.full_name+" is not used in the model",par.import_line);
 			return;
 		}
 		else{

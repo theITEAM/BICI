@@ -47,7 +47,7 @@ function change_page(page_new)
 		
 		inter.page[inter.pa].index = su_new;
 	}
-	
+
 	let susu_new = page_new.susu;
 	if(susu_new != undefined){
 		let pag = inter.page[inter.pa];
@@ -107,13 +107,13 @@ function change_page(page_new)
 	mode_off();
 	close_description();
 	if(make_fig) inter.figure=[];
-		
+
 	if(inter.popup_timeout != undefined) clearTimeout(inter.popup_timeout);
 	
 	let tree = na.split("->");
 	
 	generate_screen();
-	
+
 	if(tree[0] == "Model" && tree[1] == "Compartments"){
 		let p = model.get_p();
 		if(model.species.length == 0){
@@ -131,7 +131,7 @@ function change_page(page_new)
 			}
 		}
 	}
-	
+
 	model.check_show_warning();
 }
 
@@ -184,16 +184,19 @@ function key_press(e)
 	if(false) error(e.keyCode+" code");
 
 	let code = e.keyCode;	
-	
-	//prr(code+"code");
 
-	if((code == 188 || code == 190) && tab_name() == "Sim. Study"){
-		if(code == 188) left_sim_study();
-		else right_sim_study();
-		generate_screen();
-		return;
+	if(code == 9){
+		inter.report_radio = { value:"Inference"};
+		//inter.report_radio = { value:"Simulation"};
+		report();   
 	}
 	
+	if(code == 27 && get_report()){ // Cancel report
+		restore_page();
+		delete inter.get_image;
+		return;
+	}
+
 	if(code == 36 && debug && true){ // Home
 		prr("Turn off shrink");
 		let fac = prompt("Factor to reduce?");
@@ -1340,8 +1343,26 @@ function add_table_content(lay,table,back_col,dy)
 	
 	cy += dy;
 	
-	for(let r = 0; r < table.content.length; r++){
-		let row = table.content[r];
+	let content = table.content;
+	
+	// When exporting image truncates if too large
+	if(inter.export_image){ 
+		if(content.length >= TABLE_IMAGE_ROW_MAX){
+			let num_del = content.length - (TABLE_IMAGE_ROW_MAX-1);
+			content = copy(content);
+			content.length = TABLE_IMAGE_ROW_MAX-1;
+
+			let ro=[];
+			for(let c = 0; c < ncol; c++){
+				ro[c] = {te:"..."};
+			}
+			
+			content.push(ro);
+		}
+	}
+	
+	for(let r = 0; r < content.length; r++){
+		let row = content[r];
 		cx = mar;
 		for(let c = 0; c < ncol; c++){
 			let ele = row[c];
@@ -1880,7 +1901,7 @@ function get_drop_width(wmin,pos)
 function remove_filter(p,i,rpf)
 {
 	rpf.species[p].filter.splice(i,1);
-	inter.graph.init = undefined;
+	inter.graph.reset();
 	close_bubble();
 }
 
@@ -1922,6 +1943,8 @@ function center_message(te,lay)
 		lay.add_button({te:spl[j], x:page_char_wid/2-lay.x-dx/2+menu_width/2, y:y, dx:dx, dy:si, type:"CenterText", font:get_font(si)}); 
 		y += 1.5;
 	}
+	
+	lay.center_mess = true;
 }
 
 
@@ -2265,7 +2288,7 @@ function get_siminf_int()
 
 
 /// Sets the size of text
-function set_lab_sc()
+function set_lab_sc(no_reset)
 {
 	close_bubble();
 	switch(inter.text_size_radio.value){
@@ -2273,6 +2296,5 @@ function set_lab_sc()
 	case "Normal": lab_sc = 1; break;   
 	case "Large": lab_sc = 1.5; break;   
 	}
-	reset_graph();
+	if(no_reset != true) reset_graph();
 }
-

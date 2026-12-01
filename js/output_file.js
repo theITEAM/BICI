@@ -1869,6 +1869,16 @@ function get_ppc_tags(save_type)
 }
 
 
+/// Determines if data source exists
+function sim_inf_source_exist(p,sim_or_inf)
+{
+	let sp = get_so_sp(sim_or_inf,p);
+	let source = get_source(sim_or_inf,p);
+	if(source.length > 0) return true;
+	return false;	
+}
+
+
 /// Adds information about simulation and inference
 function create_output_sim_inf_source(p,sim_or_inf,bscript)
 {
@@ -2794,15 +2804,17 @@ function create_ppc_file(info,one_file)
 	}
 	
 	for(let p = 0; p < inf_result.species.length; p++){
-		let sp = inf_result.species[p];
-		if(inf_result.species.length > 1){
-			let tags=[];
-			add_tag("species","sp.name",tags);
-			add_bscript("set",tags,bscript);
+		if(sim_inf_source_exist(p,"ppc")){		
+			let sp = inf_result.species[p];
+			
+			if(inf_result.species.length > 1){
+				let tags=[];
+				add_tag("species",sp.name,tags);
+				add_bscript("set",tags,bscript);
+			}
+			create_output_sim_inf_source(p,"ppc",bscript);
 		}
-		create_output_sim_inf_source(p,"ppc",bscript);
 	}
-	
 	
 	let pfac_list=[];
 	for(let th = 0; th < model.param.length; th++){

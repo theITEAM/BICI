@@ -269,6 +269,7 @@ class StateSpecies                         // Stores information about the state
 		void print_likelihood_markov();
 		void check_trans_tree(const vector < vector <double> > &popnum_t, string ref) const;
 		vector <double> likelihood_markov(unsigned int e, const vector <unsigned int> &list, double &like_ch);
+		double likelihood_markov_total() const;
 		vector <double> likelihood_nm_trans(unsigned int m, const vector <unsigned int> &list, const vector < vector <double> > &popcomb_t, double &like_ch);
 		void likelihood_nm_trans_restore(unsigned int m, const vector <unsigned int> &list, const vector <double> &store);
 		vector <double> likelihood_nm_trans_incomp(unsigned int n, const vector <unsigned int> &list, const vector < vector <double> > &popcomb_t, double &like_ch);

@@ -71,6 +71,8 @@ void Species::initialise_data(Operation mode)
 	set_add_rem_pop_change();
 	
 	set_ind_tmin_tmax();
+	
+	check_add_ind_warning();
 }
 
 
@@ -732,7 +734,7 @@ void Species::add_ind_data(const DataSource &so)
 	const auto &tab = so.table;
 
 	for(auto j = 0u; j < tab.nrow; j++){
-		auto i = find_individual(tab.ele[j][0]);
+		auto i = find_individual(tab.ele[j][0],ADD_IND_SO);
 		auto &ind = individual[i];
 
 		auto t_str = tab.ele[j][1];
@@ -820,7 +822,7 @@ void Species::remove_ind_data(const DataSource &so)
 	
 	vector <string> warn_list;
 	for(auto j = 0u; j < tab.nrow; j++){
-		auto i = find_individual(tab.ele[j][0]);
+		auto i = find_individual(tab.ele[j][0],NOT_ADD_IND_SO);
 		auto &ind = individual[i];
 
 		auto t_str = tab.ele[j][1];
@@ -865,7 +867,7 @@ void Species::move_ind_data(const DataSource &so)
 	const auto &tab = so.table;
 	vector <string> warn_list;
 	for(auto j = 0u; j < tab.nrow; j++){
-		auto i = find_individual(tab.ele[j][0]);
+		auto i = find_individual(tab.ele[j][0],NOT_ADD_IND_SO);
 		auto &ind = individual[i];
 
 		auto t_str = tab.ele[j][1];
@@ -912,7 +914,7 @@ void Species::comp_data(const DataSource &so)
 	
 	vector <string> warn_list;
 	for(auto j = 0u; j < tab.nrow; j++){
-		auto i = find_individual(tab.ele[j][0]);
+		auto i = find_individual(tab.ele[j][0],NOT_ADD_IND_SO);
 		auto &ind = individual[i];
 
 		auto val = tab.ele[j][1];
@@ -981,16 +983,18 @@ void Species::genetic_data(const DataSource &so)
 		
 	auto p_eqn = create_eqn_vector(prob_str,COMP_PROB,so);
 	
+	if(tab.nrow < 2) alert_source("There must be at least two genetic observations",so);
+	
 	vector <string> warn_list;
 	for(auto j = 0u; j < tab.nrow; j++){
-		auto i = find_individual(tab.ele[j][0],false);
+		auto i = find_individual(tab.ele[j][0],NOT_CREATE_IND);
 		if(i != UNSET){
 			auto &ind = individual[i];
 
 			auto val = tab.ele[j][1];
 			auto t = number(val);
 			if(t == UNSET){
-				alert_source("Value '"+val+"' is not a number2",so,1,j);
+				alert_source("Value '"+val+"' is not a number",so,1,j);
 				return;
 			}
 			
@@ -1037,13 +1041,13 @@ void Species::forced_trans_ind_inf(const DataSource &so)
 	
 	vector <string> warn_list;
 	for(auto j = 0u; j < tab.nrow; j++){
-		auto i = find_individual(tab.ele[j][0]);
+		auto i = find_individual(tab.ele[j][0],NOT_ADD_IND_SO);
 		auto &ind = individual[i];
 
 		auto val = tab.ele[j][1];
 		auto t = number(val);
 		if(t == UNSET){
-			alert_source("Value '"+val+"' is not a number3",so,1,j);
+			alert_source("Value '"+val+"' is not a number",so,1,j);
 			return;
 		}
 		
@@ -1072,7 +1076,7 @@ void Species::test_data(const DataSource &so)
 	
 	vector <string> warn_list;
 	for(auto j = 0u; j < tab.nrow; j++){
-		auto i = find_individual(tab.ele[j][0]);
+		auto i = find_individual(tab.ele[j][0],NOT_ADD_IND_SO);
 		auto &ind = individual[i];
 
 		auto val = tab.ele[j][1];
@@ -1307,7 +1311,7 @@ void Species::trans_data(const DataSource &so)
 	// Adds the times of events
 	vector <string> warn_list;
 	for(auto j = 0u; j < tab.nrow; j++){
-		auto i = find_individual(tab.ele[j][0]);
+		auto i = find_individual(tab.ele[j][0],NOT_ADD_IND_SO);
 		auto &ind = individual[i];
 
 		auto val = tab.ele[j][1];
@@ -1518,23 +1522,29 @@ unsigned int Species::find_c(unsigned int cl, string name) const
 
 
 /// Finds an individual with a given name, overwise creates a new individual
-unsigned int Species::find_individual(string name, bool create)
+unsigned int Species::find_individual(string name, IndSourceType source_type)
 {
 	auto vec = hash_ind.get_vec_string(name);
 	auto i = hash_ind.existing(vec);
 	
-	if(i == UNSET && create){
-		i = individual.size();
-		if(i >= details.individual_max){
-			alert_input("The number of individuals exceeds the limit of "+to_string(details.individual_max)+". Consider increasing this limit using the 'ind-max' tag in the 'inference' command.");
+	if(i == UNSET){
+		if(source_type != NOT_CREATE_IND){
+			i = individual.size();
+			if(i >= details.individual_max){
+				alert_input("The number of individuals exceeds the limit of "+to_string(details.individual_max)+". Consider increasing this limit using the 'ind-max' tag in the 'inference' command.");
+			}
+			
+			hash_ind.add(i,vec);
+			
+			IndData ind;
+			ind.name = name;
+			ind.source_type = source_type;
+			ind.enter_ref = UNSET;
+			individual.push_back(ind);
 		}
-		
-		hash_ind.add(i,vec);
-		
-		IndData ind;
-		ind.name = name;
-		ind.enter_ref = UNSET;
-		individual.push_back(ind);
+	}
+	else{
+		if(source_type == ADD_IND_SO) individual[i].source_type = source_type;
 	}
 	
 	return i;
@@ -2073,7 +2083,7 @@ void Species::add_unobs_Amatrix_ind()
 		
 		if(A.set){
 			for(auto na : A.ind_list){
-				find_individual(na);
+				find_individual(na,A_IND_SO);
 			}
 		}
 	}
@@ -2289,4 +2299,45 @@ string Species::post_sim_define_twice(string type, Operation mode) const
 	}
 	
 	return "";
+}
+
+
+/// Checks for warning on individual initialisation
+void Species::check_add_ind_warning() const
+{
+	string te;
+	auto nadd = 0u, nnot = 0u;
+	for(const auto &ind : individual){
+		switch(ind.source_type){
+		case ADD_IND_SO: 
+			nadd++;
+			break;
+		
+		case NOT_ADD_IND_SO: 
+			nnot++;
+			if(te != "") te += ", ";
+			te += ind.name;
+			break;
+			
+		case A_IND_SO:
+			break;
+			
+		case NOT_CREATE_IND:
+			emsg("Not here");
+			break;
+		}
+	}
+	
+	if(nadd > 0 && nnot > 0){
+		if(op()){
+			cout << endl;
+			string str = tstr(nadd)+" individuals have been added through 'Add Ind.' data, however a further "+tstr(nnot)+" ";
+			if(nnot == 1) str += " individual ("+te+") has ";
+			else str += "individuals (e.g. "+trunc(te,40)+") have ";
+				
+			str += "been added from other data sources. Please check if this correct.";
+		
+			display_warning(str);
+		}
+	}
 }

@@ -169,6 +169,11 @@ void Chain::init(unsigned int ch, unsigned int ch_max)
 		
 	state.check("init");
 	
+	if(false){
+		cout << "Initial parameter value" << endl;
+		model.print_param(state.param_val);
+	}
+	
 	print_diag("done");
 }
 

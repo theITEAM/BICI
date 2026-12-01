@@ -252,23 +252,24 @@ Layer.prototype.plot_button = function (bu,ov)
 		break;
 		
 	case "Tab":
-		if(bu.ac != undefined || val == inter.pa){
+		if(bu.ac != undefined || val == bu.pa){
 			let col = WHITE, col_back = BLACK;
 			
 			let si = 0.8;
 			let font = get_font(si);
 			let arrowdown = false;
 
+			let pag = bu.pag;
 			if(bu.ac == undefined){
-				if(inter.page[inter.pa].sub.length > 0) arrowdown = true;
+				if(pag.sub.length > 0) arrowdown = true;
 				col_back = WHITE;
 				col = BLACK;
 			}
 			else{
-				if(ov) col_back = "#888888";
+				if(ov && !bu.no_ac) col_back = "#888888";
 			}
 			
-			if(bu.ac == undefined && val != inter.pa) cv.globalAlpha = 0.3;
+			if(bu.ac == undefined && val != bu.pa) cv.globalAlpha = 0.3;
 			fill_rectangle(x,y,dx,dy,col_back);
 			
 			plot_text(te,x+0.4,y+dy/2+0.4*si,font,col);
@@ -288,7 +289,7 @@ Layer.prototype.plot_button = function (bu,ov)
 			let font = get_font(si);
 			let arrowdown = false;
 
-			let pag = inter.page[inter.pa];
+			let pag = bu.pag;
 			
 			if(bu.ac == undefined){
 				if(pag.sub[pag.index].sub.length > 0) arrowdown = true;
@@ -298,7 +299,7 @@ Layer.prototype.plot_button = function (bu,ov)
 				col = BLACK;
 			}
 			else{
-				if(ov) col_back = "#777777";
+				if(ov && !bu.no_ac) col_back = "#777777";
 			}
 			
 			fill_rectangle(x,y,dx,dy,col_back);
@@ -318,7 +319,7 @@ Layer.prototype.plot_button = function (bu,ov)
 			let si = 0.7;
 			let font = get_font(si,"bold");
 			
-			let col = WHITE; if(ov == 1) col = GREY;
+			let col = WHITE; if(ov == 1 && !bu.no_ac) col = GREY;
 			 
 			fill_rectangle(x, y, dx, dy, BACKGROUND);
 			
@@ -335,7 +336,7 @@ Layer.prototype.plot_button = function (bu,ov)
 			let si = 0.8;
 			let font = get_font(si);
 		
-			let pag = inter.page[inter.pa];
+			let pag = bu.pag;
 			let sub = pag.sub[pag.index];
 	
 			fill_rectangle(x,y,dx,dy,col_back);
@@ -344,7 +345,7 @@ Layer.prototype.plot_button = function (bu,ov)
 				fill_rectangle(x+dx-0.3,y+dy/2-0.3,0.3,0.6,WHITE); 
 			}
 			else{
-				if(ov) col = GREY;
+				if(ov && !bu.no_ac) col = GREY;
 			}
 			plot_text(te,x+0.4,y+dy/2+0.4*si,font,col,dx-1);	
 		}
@@ -357,7 +358,7 @@ Layer.prototype.plot_button = function (bu,ov)
 			let si = 0.8;
 			let font = get_font(si);
 		
-			let pag = inter.page[inter.pa];
+			let pag = bu.pag;
 			let sub = pag.sub[pag.index];
 			let subsub = sub.sub[sub.index];
 	
@@ -368,7 +369,7 @@ Layer.prototype.plot_button = function (bu,ov)
 				rem_triangle(x+0.9,y+dy/2-dyy/2,-0.3,dyy,col) 
 			}
 			else{
-				if(ov) col = GREY;
+				if(ov && !bu.no_ac) col = GREY;
 			}
 			
 			plot_text(te,x+1.1,y+dy/2+0.4*si,font,col,dx-1.4);	
@@ -1042,7 +1043,10 @@ Layer.prototype.plot_button = function (bu,ov)
 			else{
 				col = WHITE; if(ov) col = LRED;
 			}
-			plot_text("[?]",x-0.05,y+0.4,get_font(0.6,"bold"),col);
+			
+			if(!get_report()){
+				plot_text("[?]",x-0.05,y+0.4,get_font(0.6,"bold"),col);
+			}
 		}
 		break;
 		
@@ -2323,7 +2327,9 @@ Layer.prototype.plot_button = function (bu,ov)
 			let col = bu.col;
 			fill_rectangle(x,y,dx,dy,col);
 			if(dx > 3){
-				let si = si_matrix_ele*lab_sc; let fo = get_font(si,"bold");
+				let si = si_matrix_ele; 
+				if(!get_report()) si *= lab_sc;
+				let fo = get_font(si,"bold");
 				center_text(te,x+dx/2,y+dy/2+0.3*si,fo,white_black(col),dx);
 			}
 			
@@ -2334,6 +2340,16 @@ Layer.prototype.plot_button = function (bu,ov)
 				fill_rectangle(x,y,dx,dy,BLACK);
 				cv.globalAlpha = 1;
 			}
+		}
+		break;
+	
+	case "Mask":
+		{
+			fill_rectangle(x,y,dx,dy,WHITE);
+			let si = 1.2;
+			center_text(te,x+dx/2,y+dy/2-0.6*si,get_font(si),BLACK);
+			
+			center_text("(Press 'esc' to cancel)" ,x+dx/2,y+dy/2+2.6*si,get_font(si),BLACK);
 		}
 		break;
 		

@@ -278,6 +278,21 @@ function add_logo_buts(lay)
 /// Adds buttons assocaited with the main menu on the left
 function add_menu_buts(lay)
 {
+	let page = inter.page;
+	let page_name = inter.page_name;
+	let pa = inter.pa;
+	
+	// If generating figures this freezes the menu
+	let get_im = inter.get_image; 
+	let no_ac = false;
+	if(get_im != undefined){
+		let ms = get_im.menu_store;
+		page = ms.page;
+		page_name = ms.page_name;
+		pa = ms.pa;
+		no_ac = true;
+	}
+	
 	let dx = lay.dx;
 	
 	let ddy = nearest_pixel(1.7);
@@ -290,47 +305,45 @@ function add_menu_buts(lay)
 	let xsubsub = nearest_pixel(1);
 	let xsubsubsub = nearest_pixel(1);
 	
-	let tree = inter.page_name.split("->");
+	let tree = page_name.split("->");
 	if(tab_name() == "Simulation" && subtab_name() == "Reults" &&
   	model.sim_res.on && model.inf_res.on){
 		dysubsub = nearest_pixel(1);
 	}
-		
+	
 	let y = 0;
 
-	for(let p = 0; p < inter.page.length; p++){
-		let pag = inter.page[p];
+	for(let p = 0; p < page.length; p++){
+		let pag = page[p];
 
 		let ac;
-		if((p == 0 || model.start || pag.name == "Figures") && p != inter.pa) ac = "Tab";
-		
-		if(ac != undefined || p == inter.pa){
-			lay.add_button({te:pag.name, x:0, y:y, dx:dx, dy:ddy, ac:ac, type:"Tab", val:p}); 
+		if((p == 0 || model.start || pag.name == "Figures") && p != pa) ac = "Tab";
+		if(ac != undefined || p == pa){
+			
+			lay.add_button({te:pag.name, x:0, y:y, dx:dx, dy:ddy, pa:pa, pag:pag, ac:ac, no_ac:no_ac, type:"Tab", val:p}); 
 			y += ddy; 
 			y += dby;
-			if(p == inter.pa && pag.sub.length > 0){	
+	
+			if(p == pa && pag.sub.length > 0){	
 				y += 0.5*dby;		
 				for(let s = 0; s < pag.sub.length; s++){
 					let sub = pag.sub[s];
 				
 					let xx = 0.7;
 				
-					let acsub; if(s != pag.index) acsub = "PageSub";
-					lay.add_button({te:sub.name, x:xsub, y:y, dx:dx-xsub, dy:dysub, ac:acsub, type:"PageSub", val:s});
+					let acsub; if(s != pag.index) acsub = "PageSub";	
+					lay.add_button({te:sub.name, x:xsub, y:y, dx:dx-xsub, dy:dysub, ac:acsub, pag:pag, no_ac:no_ac, type:"PageSub", val:s});
 					y += dysub;
-					
-					if(s == inter.page[inter.pa].index && sub.sub.length > 0){
+					if(s == page[pa].index && sub.sub.length > 0){
 						y += dby;
 						for(let ss = 0; ss < sub.sub.length; ss++){
 							let subsub = sub.sub[ss];
-							
 							if(subsub.name == "Add species"){
-								lay.add_button({te:"Add species", x:xx, y:y, dx:dx-xx, dy:dysubsub, ac:"AddSpecies", type:"AddSpecies", val:s});
+								lay.add_button({te:"Add species", x:xx, y:y, dx:dx-xx, dy:dysubsub, ac:"AddSpecies", no_ac:no_ac, type:"AddSpecies", val:s});
 							}
 							else{
 								let acsubsub = "PageSubSub";
-					
-								lay.add_button({p:ss, te:subsub.name, x:xsubsub, y:y, dx:dx-xsubsub, dy:dysubsub, ac:acsubsub, type:"PageSubSub", val:ss});
+								lay.add_button({p:ss, te:subsub.name, x:xsubsub, y:y, dx:dx-xsubsub, dy:dysubsub, pag:pag, ac:acsubsub, no_ac:no_ac, type:"PageSubSub", val:ss});
 							}
 							
 							y += dysubsub;
@@ -338,12 +351,11 @@ function add_menu_buts(lay)
 							if(sub.name != "Compartments" && subsub.sub && ss == sub.index && subsub.sub.length > 1){
 								for(let sss = 0; sss < subsub.sub.length; sss++){
 									let subsubsub = subsub.sub[sss];
-									lay.add_button({p:sss, te:subsubsub.name, x:xsubsubsub, y:y, dx:dx-xsubsubsub, dy:dysubsub, ac:"PageSubSubSub", type:"PageSubSubSub", val:sss});
+									lay.add_button({p:sss, te:subsubsub.name, x:xsubsubsub, y:y, dx:dx-xsubsubsub, dy:dysubsub, pag:pag, ac:"PageSubSubSub", no_ac:no_ac,  type:"PageSubSubSub", val:sss});
 									y += dysubsub;
 								}
 							}
 						}
-						
 						if(s != pag.sub.length-1)	y += nearest_pixel(0.5);
 					}
 					y += dby;
@@ -352,34 +364,6 @@ function add_menu_buts(lay)
 			y += dby2;
 		}
 	}
-}
-
-
-/// Used to add a sub-menu
-function add_submenu(submenu,dx,y,shift)                                     
-{
-	const xx = 15, dddy = dysub;
-		
-	for(let i = 0; i < submenu.length; i++){
-		let ii = i; if(shift) ii += shift;
-		this.add_button({te:submenu[i], x:xx, y:y, dx:dx-xx, dy:inter.menu_submenu_size, ac:"PageSub", type:"PageSub", val:ii});
-		y += inter.menu_submenu_size;
-	}
-	
-	return y;
-}
-
-
-/// Used to add a sub-sub-menu
-function add_subsubmenu(submenu,y,dx)                                     
-{
-	const xx = 28; dddy = dysubsub;
-
-	for(let i = 0; i < submenu.length; i++){
-		this.add_button({te:out[i], x:xx, y:y, dx:dx-xx, dy:dddy, ac:"PageSubSub", type:"PageSubSub", val:i}); y += dddy;
-	}
-	y += 5;
-	return y;
 }
 
 
@@ -415,6 +399,28 @@ function drop_menu(cont,lay)
 	if(find(inter.layer,"name","TableContent") != undefined) table_show = true; 
 	
 	switch(bub.mode){
+	case "ReportOptions":
+		{
+			let dx = 7;
+			cont.dx = dx;
+			bubble_addtitle(cont,"Report",{te:report_text});
+			let rep_pos = inter.report_pos;
+			for(let i = 0; i < rep_pos.length; i++){
+				bubble_addradio(cont,0,rep_pos[i],rep_pos[i],inter.report_radio);
+			}
+			
+			cont.y += 0.4;
+			bubble_addtext(cont,"Resolution:",0);
+			cont.y -= 0.4;
+			bubble_adddropdown(cont,0,7,inter.report_res,inter.report_res.pos);
+			cont.y += 0.4;
+			
+			add_end_button(cont,"Report","ReportStart");
+			return;
+			
+		}
+		break;
+		
 	case "TextSizeOptions":
 		{
 			let dx = 7;
@@ -599,6 +605,7 @@ function drop_menu(cont,lay)
 	
 		sub.push({te:"Print", ac:"PrintGraph", active:active_im});
 		let aci = active_im; if(fig_on) aci = false;
+	
 		sub.push({te:"Image (.png)", ac:"ExportGraph", active:aci});
 		
 		let active_video = false;	
@@ -642,10 +649,39 @@ function drop_menu(cont,lay)
 		
 		sub.push({te:"Table (.csv)", ac:ac, active:active_tab});
 		
-		let active_samp = false;
-		if(subtab_name() == "Results") active_samp = true;
-		sub.push({te:"Params (.csv)", ac:"OutputParams", active:active_samp});
-		sub.push({te:"States (.txt)", ac:"OutputStates", active:active_samp});
+		{
+			let active_samp = false;
+			if(subtab_name() == "Results") active_samp = true;
+			sub.push({te:"Params (.csv)", ac:"OutputParams", active:active_samp});
+			sub.push({te:"States (.txt)", ac:"OutputStates", active:active_samp});
+		}
+		
+		{
+			let active_samp = false;
+			//if(subtab_name() == "Results") active_samp = true;
+			{
+				let report_pos=[];
+				if(model.inf_res.on) report_pos.push("Inference");
+				if(model.sim_res.on) report_pos.push("Simulation");
+				if(model.ppc_res.on) report_pos.push("Post. Sim.");
+				
+				if(model.sim_study_data) report_pos.push("Sim. Study");
+					
+				inter.report_pos = report_pos;
+				
+				if(report_pos.length > 0){
+					active_samp = true;
+					if(inter.report_radio == undefined) inter.report_radio = { value:report_pos[0]};
+					else{
+						if(find_in(report_pos,inter.report_radio.value) == undefined){
+							inter.report_radio = { value:report_pos[0]};
+						}
+					}
+				}
+			}
+			
+			sub.push({te:"Report (.pdf)", ac:"Report", active:active_samp});
+		}
 		
 		menu.push({te:"Export",sub:sub, help:export_text});
 	}

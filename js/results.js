@@ -1058,6 +1058,7 @@ function global_comp_trans_init(species)
 function plot_variety(view)
 {
 	switch(view){
+	case "Grid": return "Grid plot";
 	case "Graph": case "Graph (all)": case "Graph (split)": 
 	case "Graph (lines)": case "Graph (CI)": case "Data": return "Line plot";
 	case "Scatter": return "Scatter plot";
@@ -1091,6 +1092,7 @@ function initialise_plot_filters_setup(result,source)
 	
 	rpf.siminf = result.siminf;
 	rpf.details = result.details;
+	
 	rpf.diagnostics_on = result.diagnostics_on;
 	rpf.diagnostics = result.diagnostics;
 	
@@ -1561,6 +1563,7 @@ function initialise_plot_filters(result,source)
 		pos_view.push({te:"Graph (CI)"});
 		pos_view.push({te:"Graph (lines)"});	
 	}
+	
 	rpf.slice_time = result.details.t_start;
 	pos_view.push({te:"Slice"});
 	pos_view.push({te:"Compartment"});
@@ -1868,7 +1871,7 @@ function add_univariate(name,result,total_param_list,pos_paramview,pos_genview,d
 	}
 		
 	if(list.length > 0){
-		let add = {te:name, param:true, radio:{value:0, param:true}, list:list};
+		let add = {te:name, param:true, raw_param:true, radio:{value:0, param:true}, list:list};
 		pos_paramview.push(add);
 		pos_genview.push(add);
 	}
@@ -1943,8 +1946,7 @@ function add_multivariate(result,total_param_list,pos_paramview,pos_genview,der_
 					let name = remove_eq_quote(par.full_name)
 					if(der_fl) name = "Der. "+name;
 					
-					let ppv = {te:name, param:para, radio:{value:0, param:true}, list:list, radio_split:{value:0, param:true}, list_split:list_split};
-					
+					let ppv = {te:name, param:para, raw_param:true, radio:{value:0, param:true}, list:list, radio_split:{value:0, param:true}, list_split:list_split, th:th };
 					pos_paramview.push(ppv);
 					pos_genview.push(ppv);
 				}
@@ -2076,9 +2078,58 @@ function get_param_check(result)
 	
 	remove_undefined_param_list(param_list)
 	
+	ensure_one_checked(param_list);
+	
 	return param_list;
 }
 
+
+/// Work out the number of checked parameters
+function num_checked(param_list)
+{
+	let num = 0;
+	
+	for(let i = 0; i < param_list.length; i++){
+		let pa = param_list[0];
+		if(pa.checkb.check == true){
+			let list = param_list[i].list;
+			if(!list) num++;
+			else{
+				for(let j = 0; j < list.length; j++){
+					let li = list[j];
+					if(li.checkb.check == true) num++
+				}
+			}
+		}
+	}
+	
+	return num;
+}
+
+	
+/// If no parameter selected then selects one
+function ensure_one_checked(param_list)
+{
+	if(param_list.length == 0) return;
+	
+	if(num_checked(param_list) > 0) return;
+	
+	let pa = param_list[0];
+	if(pa.all_checkb){
+		pa.all_checkb.check = true;
+	}
+	
+	if(pa.checkb){
+		pa.checkb.check = true;
+	}
+	
+	if(pa.list != undefined){
+		for(let j = 0; j < pa.list.length; j++){
+			pa.list[j].checkb.check = true;
+		}
+	}
+}
+	
 
 /// Constructs a radio button for all parameters
 function get_tot_param_radio(result)
@@ -2281,7 +2332,10 @@ function update_popfilt_fraction(p,cl)
 /// Activates when editing filter is done
 function done_filter()
 {
-	if(inter.bubble.check_radio_press == true) inter.graph.init = undefined;
+	if(inter.bubble.check_radio_press == true){
+		inter.graph.reset();
+	}
+	
 	close_bubble();	
 }
 	

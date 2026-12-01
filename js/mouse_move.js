@@ -349,7 +349,9 @@ function set_arrow_icon()
 	
 /// Retuns which button the mouse is over
 function get_button_over(x,y)
-{		
+{			
+	if(get_report()) return {};
+
 	for(let l = inter.layer.length-1; l >= 0; l--){
 		let lay = inter.layer[l];
 		

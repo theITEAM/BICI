@@ -3056,13 +3056,13 @@ class Model
 		this.get_label_info_all();
 		
 		if(ans.map_store) map_store = ans.map_store;
-		
+
 		initialise_pages();
 		zero_page_index(not_zero_page);
-	
+
 		if(ans.sim_load) model_sim = this.create_ans_model();
 		if(ans.inf_load) model_inf = this.create_ans_model();
-	
+
 		// Switches page depeding on what model has been loaded
 		if(ans.inf_load == true){
 			if(ans.ppc_load == true){
@@ -3082,7 +3082,7 @@ class Model
 				change_page({pa:"Model", su:"Compartments"});
 			}
 		}
-		
+	
 		if(exa_store) this.example = exa_store;
 	
 		model.check_show_warning(); // Checks if we should show a model warning

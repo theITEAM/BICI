@@ -12,7 +12,7 @@ using namespace std;
 
 #include "proposal.hh"
 #include "utils.hh"
-#include "matrix.hh"
+#include "matrix.hh" 
 
 /// Looks at population changes under mbp and how they might affect other species
 void Proposal::mbp_population_affect()

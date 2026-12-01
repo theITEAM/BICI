@@ -581,6 +581,7 @@ struct Filter {                    // Used to filter populations etc.
 };
 
 struct Table {                     // Loads a table
+	Table(){ ncol = 0; nrow = 0; error = false;}
 	string file;                     // The file from which the tables was loaded
 	unsigned int ncol;               // The number of columns
 	unsigned int nrow;               // The number if rows
@@ -1310,6 +1311,7 @@ struct Enter {                     // Stores a probability distribution for ente
 
 struct IndData {                   // Stores data on individuals
 	string name;                     // The name of the individual
+	IndSourceType source_type;       // Determines what source it comes from
 	vector <EventData> ev;           // Any events on individual (enter, leave, move)
 	vector <ObsData> obs;            // Any observed events on individual
 	vector < vector <TrigEventRef> > cl_trig_ev_ref; // Combines ev and obs for classification (used for sampling proposals)
@@ -2179,34 +2181,34 @@ struct PV {                        // Stores parameter values along with precalc
 	vector <double> value;           // The value of paramvec
 	vector <double> precalc;         // The array of precaclulated quantities
 	vector <double> value_old;       // The value of paramvec before 
-	vector <double> precalc_old;     // The array of precaclulated quantities
+	vector <double> precalc_old;        // The array of precaclulated quantities
 	
-	vector <unsigned int> value_ch;   // Stores any change to value
-	vector <unsigned int> precalc_ch; // Stores any change to precalc
+	vector <unsigned int> value_ch;          // Stores any change to value
+	vector <unsigned int> precalc_ch;        // Stores any change to precalc
 	
-	void precalc_change(unsigned int i); // Changes a precalc
-	void value_change(unsigned int i);   // Changes a value 
+	void precalc_change(unsigned int i);     // Changes a precalc
+	void value_change(unsigned int i);       // Changes a value 
 	void restore(); 
 	void clear();	
 	void check();
 };
 
 struct DynamicParamUpdate {
-	unsigned int th;          // The parameter being updated
-	unsigned int i;           // The knot time
-	unsigned int ti;          // The time range
+	unsigned int th;                         // The parameter being updated
+	unsigned int i;                          // The knot time
+	unsigned int ti;                         // The time range
 	unsigned int ti_end;
 };
 
-struct SpecPrecalcTime {           // Stores information about 
-	vector <unsigned int> pv;        // The parameter vector elements
+struct SpecPrecalcTime {                   // Stores information about 
+	vector <unsigned int> pv;                // The parameter vector elements
 	vector <DynamicParamUpdate> dynamic_param_update; // Any dynamic parameters which need updating
-	SpecPrecalc spec_precalc;        // Used to update precalc (no hash)
+	SpecPrecalc spec_precalc;                // Used to update precalc (no hash)
 };
 
-struct CubicSpline {               // Stores information about a segment in a cubic spline
-	vector <double> x,a,b,c,d;       // Parameters which defined cubic polynomial
-	SplineType type;                 // Type cubic of cubic +ve
+struct CubicSpline {                       // Stores information about a segment in a cubic spline
+	vector <double> x,a,b,c,d;               // Parameters which defined cubic polynomial
+	SplineType type;                         // Type cubic of cubic +ve
 };
 
 struct Fragment {                          // A fragment of an input line 
@@ -2250,18 +2252,48 @@ struct ExtinctInfo {                       // This is used to discard simulation
 	unsigned int min_trans;                  // The minimum number of transitions required for simulation to be accepted
 };
 
-struct SpecInfo {                          // Stores information about scanning a parameter
-	SpecInfoType type;                       // Determines the type oif specification (tornado or scan)
-	string param_name;                       // The name of the parameter
+struct SimStudyParam {                     // Store parameter informatrion 
+	SimStudyParam(){ n = UNSET; min = UNSET; max = UNSET; log_on = false; data_param = false;};
+	string name;                             // The name of the parameter
 	unsigned int n;                          // The number of runs
+	double min, max;                         // The range
 	bool log_on;                             // Determines if parameter values are log distributed for scans
-	bool log_plot_on;                        // Determines how plots are made      
 	bool data_param;                         // Set if the parameter appears in the data specification
-	bool para;                               // Determines if results done in parallel
-	string suffix;                           // Any string added onto the the simulation study directory name
-	ExtinctInfo extinct_info;                // Information about stopping epidemic extinction
+	vector <double> values;                  // Stores specified values
 	vector <double> value_sim;               // The values the parameter takes	
+	
+	void set_param(string name, string ta, string wa);  // Sets the parameter name
+	void set_range(string value, string ta, string wa); // Sets the parameter range
+	void set_values(string value, string ta, string wa);// Sets the parameter values
+	void set_log(string value, string ta, string wa);   // Sets if log distrtibuted
+	void set_n(string value, string ta, string wa);     // Sets number of divisions
+	void initialise(string suf, string wa);  // Initialises the simulation values
+};
+
+struct SpecInfoTag {
+	string ta;
+	string value;
+};
+
+struct SpecInfo {                          // Stores information about scanning a parameter
+	SpecInfo(){ para = false; rep_num = 1; rep_mean_uncertainty = false; no_sort = false; block_num = UNSET;}
+	SpecInfoType type;                       // Determines the type oif specification (tornado or scan)
+	string command;                          // The execution command
+	string spec_file;                        // The specification file
+	string hpc_script;                       // Stores any hpc script
+	string report_name;                      // Default report name
+	SimStudyParam param;                     // The parameter (for scan)	
+	SimStudyParam param_x, param_y;          // The parameters (for scan2d)	
+	bool para;                               // Determines if results done in parallel
+	unsigned int rep_num;                    // The number of replicates
+	bool rep_mean_uncertainty;               // This plots uncetainty in posterior mean across replicates
+	unsigned int block_num;                  // Used if dividing the execution into block
+	bool no_sort;                            // Stops tornado plots from being sorted 
+	string output_dir;                       // Name of output directory
+	string script_name;                      // The name of the script
+	ExtinctInfo extinct_info;                // Information about stopping epidemic extinction
 	vector <string> data_sim;                // Stores lines which define data
+	vector <SpecInfoTag> tag_info;           // Stores tags
 };
 
 struct TagRange {
@@ -2563,6 +2595,13 @@ struct NormalIntSampler {                // Used to sample from the integer norm
 
 struct SimStudyRun {                     // Used for tornado or scan results
 	string file;                           // The file name
+	double value, value_x, value_y;        // The simulation value (for scan)
+	unsigned int rep;                      // The replicate number
+	bool success;                          // Set if successfully run
+	bool term;                             // Determines if terminated early
+	bool completed;                        // Determines if completed
+	Table tab;                             // Stores table of statistics
+	Table pred_acc_stats;                  // Prediction accuracy stats
 	vector <string> data_sim_lines;        // The data commands used to generate data
 };
 
@@ -2593,7 +2632,7 @@ struct GraphPos {                        // Graph position
 
 struct GraphElement {
 	GraphElement(){ mincol = UNSET; maxcol = UNSET;}
-	string file;
+	//string file;
 	GraphType type;
 	string col;
 	unsigned int lw;
@@ -2602,19 +2641,33 @@ struct GraphElement {
 	string key;
 	unsigned int xcol, ycol, mincol, maxcol;
 	vector <GraphPos> pos;
+	vector <double> value_x;
+	vector <double> value_y;
+	vector <double> grid_value;
 };
 
 struct Graph {                           // Stores graphs (for simulation study plots)
+	string section_title;                  // Sets a section title
+	string title;                          // The title of the graph
 	string x_label;                        // The x label
-	string y_label;                        // The y label
+	string y_label;                        // The y label	
+	double xmin, xmax, ymin, ymax;         // The range
+	double zmin, zmax;                     // The range in values for grid plots
+	bool log_x, log_y;                     // Determines if log axes are used
+	vector <GraphElement> ele;             // Elements in the graph
+	bool red_grid;                         // Determines if grid uses red shading
 	
-	double xmin, xmax, ymin, ymax;         
-	vector <GraphElement> ele;
-	
-	void add_line(string file, unsigned int xcol, unsigned int ycol, unsigned int lw, LineType line_type, string col, string key);
-	void add_point(string file, unsigned int xcol, unsigned int ycol, unsigned int lw, PointType point_type, string col, string key);
-	void add_xerror(string file, unsigned int xcol, unsigned int ycol, unsigned int mincol, unsigned int maxcol, unsigned int lw, LineType line_type, string col, string key);
-	void add_yerror(string file, unsigned int xcol, unsigned int ycol, unsigned int mincol, unsigned int maxcol, unsigned int lw, LineType line_type, string col, string key);
+	void add_line(const Table &tab, unsigned int xcol, unsigned int ycol, unsigned int lw, LineType line_type, string col, string key, unsigned int filt_col, double filter_val);
+	void add_uncertain_line(const Table &tab, unsigned int x_col, unsigned int sd_col, unsigned int mean_col, unsigned int lw, LineType line_type, string col, string key, unsigned int filt_col, double filter_val, bool add_vert);
+	void add_const_line(double x1, double x2, double val, unsigned int lw, LineType line_type, string col, string key);
+	void add_point(const Table &tab, unsigned int xcol, unsigned int ycol, unsigned int lw, PointType point_type, string col, string key, unsigned int filt_col, double filter_val);
+	void add_grid(const Table &tab, const vector <double> &value_sim_x, const vector <double> &value_sim_y, unsigned int valcol);
+	void add_grid_uncertain(const Table &tab, const vector <double> &value_sim_x, const vector <double> &value_sim_y, unsigned int sd_col, unsigned int mean_col);
+	void set_zrange();
+	void add_xerror(const Table &tab, unsigned int xcol, unsigned int ycol, unsigned int mincol, unsigned int maxcol, unsigned int lw, LineType line_type, string col, string key);
+	void add_yerror(const Table &tab, unsigned int xcol, unsigned int ycol, unsigned int mincol, unsigned int maxcol, unsigned int lw, LineType line_type, string col, string key, unsigned int filt_col, double filter_val);
+	void apply_log_x();
+	void apply_log_y();
 };
 
 struct TransNormDist {                   // Used to approximaate the trasition event distribution 
@@ -2637,3 +2690,9 @@ struct DirectSampleInfo {                // Stores information about parameters 
 	unsigned int second_param_eqn;         // Equation used for second parameter
 	vector <unsigned int> list;            // List of non-markovian transitions
 };
+
+struct GraphRange {                      // The range within a grap
+	double min;                            // Minimum value
+	double max;                            // Maximum value
+};
+

@@ -456,6 +456,7 @@ worker.onmessage = function (e)
 			
 		case "Import output": case "Import output2": case "Load Default": 
 			model.load(ans);
+
 			if(false){ // TURN OFF
 				//prr("Load Change Page"); change_page({pa:"Model", su:"Simulation"});
 				prr("Load Change Page"); change_page({pa:"Simulation"});

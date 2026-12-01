@@ -2910,7 +2910,7 @@ bool State::extinction_criterion(const ExtinctInfo &ei) const
 	}
 	
 	if(p_sel == UNSET){
-		run_error("In 'stop-extinction' definition the transition '"+ei.trans+"' is not recognised");
+		run_error("In the specification file, the 'stop-extinction' transition '"+ei.trans+"' is not recognised");
 	}
 
 	const auto &sp = model.species[p_sel];

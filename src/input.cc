@@ -63,7 +63,11 @@ Input::Input(Model &model, string file, unsigned int seed, Mpi &mpi, bool sup_) 
 #endif
 
 	switch(model.mode){
-	case TORNADO_SETUP: case TORNADO_RESULT: case SCAN_SETUP: case SCAN_RESULT: emsg("SHould bot be mode"); break;
+	case TORNADO_SETUP: case TORNADO_RESULT:
+	case SCAN_SETUP: case SCAN_RESULT: 
+	case SCAN2D_SETUP: case SCAN2D_RESULT: 
+		emsg("SHould bot be mode"); 
+		break;
 	case DATA_CLEAR: return;
 	default: break;
 	}
@@ -287,7 +291,9 @@ Input::Input(Model &model, string file, unsigned int seed, Mpi &mpi, bool sup_) 
 			
 			case DATA_SIM: case DATA_SHOW: case DATA_DEL: case DATA_CLEAR: break;
 			
-			case TORNADO_SETUP: case TORNADO_RESULT: case SCAN_SETUP: case SCAN_RESULT:
+			case TORNADO_SETUP: case TORNADO_RESULT:
+			case SCAN_SETUP: case SCAN_RESULT:
+			case SCAN2D_SETUP: case SCAN2D_RESULT:
 				emsg("SHould not be here");
 				break;
 			
@@ -935,48 +941,6 @@ void Input::remove_escape_char_lines(vector <string> &lines) const
 }
 
 
-/// Adds text escape characters
-void Input::remove_escape_char(string &te) const
-{ 
-	string str = "〈";
-	vector <string> str_list;
- 
-	str_list.push_back("〈");
-	str_list.push_back("〉");
-	str_list.push_back("\\");
-	
-	auto fl = false;
-	for(auto i = 0u; i < te.length(); i++){
-		for(const auto &str : str_list){
-			if(te.substr(i,str.length()) == str) fl = true;
-		}
-		if(fl) break;
-	}
-	if(fl == false) return;
-	
-	te = replace(te,"〈","<");
-	te = replace(te,"〉",">");
-	
-	auto i = 0u;
-	while(i < te.length()){
-		string sq = "′";
-		if(te.substr(i,sq.length()) == sq){   // Converts prime to single quote
-			te = te.substr(0,i)+"'"+te.substr(i+sq.length());
-		}
-			
-		if(te.substr(i,1) == "\\"){
-			auto j = 0u; 
-			while(j < escape_char.size() && te.substr(i,escape_char[j][0].length()) != escape_char[j][0]) j++;
-			if(j < escape_char.size()){
-				te = te.substr(0,i)+escape_char[j][1]+te.substr(i+escape_char[j][0].length());
-			}
-			else i++;
-		}
-		else i++;
-	}
-}
-
-
 /// Error message for imported file 
 void Input::alert(string st)                               
 {
@@ -1590,7 +1554,7 @@ void Input::create_param_vector()
 				auto ind = er.index;
 				if(ind != UNSET && !er.cons && !(sym_fl && !allow[j])){
 					auto &ele = par.element[ind];
-					if(removeparamvec_speedup == false || ele.used == true || par.spline_info.on == true){	
+					if(removeparamvec_speedup == false || ele.used == true || par.trace_output || par.cat_factor || par.spline_info.on == true){	
 						ParamVecEle pr; 
 						pr.spec_precalc_after.hash.off();
 				

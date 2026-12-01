@@ -75,7 +75,7 @@ function data_plot(line_post,data,key,so,sp,strat_filt,timepoint)
 	let co = tab.ncol-1;
 
 	let key_na = "Data";
-	
+
 	for(let j = 0; j < tab.nrow; j++){
 		let t = Number(tab.ele[j][0]);
 		
@@ -5345,7 +5345,7 @@ function get_time_variation(val,times,tp,type)
 function close_view_graph()
 {
 	inter.view_graph = {};
-	inter.graph.init = undefined;
+	inter.graph.reset();
 	inter.graph.type = undefined;
 }
 
@@ -5355,7 +5355,7 @@ function close_view_ind()
 {
 	inter.graph.ind_sel = undefined;
 	inter.graph.ind_sel_tt = undefined;
-	inter.graph.init = undefined;
+	inter.graph.reset();
 	inter.graph.type = undefined;
 }
 

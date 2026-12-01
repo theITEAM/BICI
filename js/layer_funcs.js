@@ -61,22 +61,24 @@ function generate_screen(update)
 	reset_textbox_store();
 	
 	inter.corner_but = false;
-	
+
 	add_layer("Screen",0,0,width/inter.sca,height/inter.sca,{});
 
 	purge_textbox_store();
-	
+
 	inter.over = get_button_over(inter.mx,inter.my);
-	
+
 	for(let l = 0; l < inter.layer.length; l++){
 		inter.layer[l].plot_buttons();
 	}
-	
+
 	start_cursor_flash();
-	
+
 	plot_screen();
-	
+
 	process_after_load();
+
+	process_page_ele();
 }
 
 
@@ -175,7 +177,7 @@ function add_layer(na,x,y,dx,dy,op)
 	lay.inner_dy = lay.dy;
 
 	if(lay.invisible == true) return;
-	
+
 	switch(lay.name){
 	case "Main": case "Compartment": case "Transition": 
 		if(tab_name() == "Model" && subtab_name() == "Compartments") na = "NoScroll";
@@ -186,7 +188,7 @@ function add_layer(na,x,y,dx,dy,op)
 		na = "NoScroll";
 		break;
 	}
-	
+
 	switch(na){
 	case "Yscroll": case "Xscroll": case "CornerScroll": case "NoScroll": case "Menu":case "Expand": case "GraphCompartments": case "GraphTransitions":
 	case "Help": 
@@ -819,6 +821,10 @@ function add_screen_buts(lay)
 		}
 	}
 
+	if(get_report() && inter.get_image.mask){
+		add_layer("Mask",x2,y1,x3-x2,y2-y1,{});
+	}
+
 	add_layer("Frame",0,0,lay.dx,lay.dy,{x:x2, y:y1, dx:x3-x2, dy:y2-y1});
 
 	add_layer("Menu",x1,yb,x2-x1,y2-yb,{});
@@ -898,7 +904,7 @@ function add_dropdown_select()
 				return;
 			}
 		}
-
+		
 		error("problem here");
 	}
 }
@@ -907,6 +913,8 @@ function add_dropdown_select()
 /// Starts the loading symbol
 function start_loading_symbol(per,type)                                  
 {
+	if(get_report()) return;
+	
 	if(!inter.loading_symbol.on){
 		let interval = setInterval(function(){ inter.loading_symbol.offset++; replot_loading_symbol();},110);
 		inter.loading_symbol = {on:true, offset:0, interval:interval, percent:per, type:type};
@@ -921,6 +929,7 @@ function start_loading_symbol(per,type)
 	case "Spawn": loading_symbol_message("Initialising..."); break;
 	case "Load File": case "Load Example": loading_symbol_message("Loading..."); break;
 	case "mp4": loading_symbol_message("Create mp4..."); break;
+	case "Gen": loading_symbol_message("Generating..."); break;
 	}
 }
 

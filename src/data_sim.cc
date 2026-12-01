@@ -241,13 +241,21 @@ void DataSim::run(string data_sim_line, unsigned int sim_sel, bool &replace_data
 		tab.ncol = tab.heading.size();
 		tab.nrow = tab.ele.size();
 	
+		auto add_data = true;
+		
 		if(tab.nrow == 0){
 			if(cname == TRANS_DATA){
 				warning("This data has been added, but it is an empty data table");
 			}
 			else{
 				warning("This didn't generate any data");
+				add_data = false;
 			}
+		}
+	
+		if(cname == GENETIC_DATA && tab.nrow == 1){
+			warning("This only simulate one genetic observation, so this data is not added");
+			add_data = false;
 		}
 	
 		auto st = line.command_name;
@@ -275,7 +283,7 @@ void DataSim::run(string data_sim_line, unsigned int sim_sel, bool &replace_data
 			}
 		}
 		
-		if(tab.ele.size() > 0){	
+		if(add_data){	
 			output.insert_command(name,p,INF_BANNER,PARAM_BANNER,st,output_table(tab),file,replace_data); 
 		
 			tab.nrow = tab.ele.size();
@@ -1304,19 +1312,44 @@ vector <double> DataSim::get_times()
 		}
 	}
 	else{
-		auto spl = split(times,',');
-		for(auto i = 0u; i < spl.size(); i++){
-			auto val = spl[i];
-			auto num = number(val);
-			if(num == UNSET){
-				error("In 'times' the value '"+val+"' is not a number");
+		if(find_in(times,":") != UNSET){
+			auto spl = split(times,':');
+			if(spl.size() != 3){
+				error("In 'times' the value '"+times+"' is not understood");
 			}
-			else{
-				if(num < t_start || num > t_end){
-					error("In 'times' the value "+val+" is not between the start and end times");
+			auto tmin = number(spl[0]);
+			auto dt = number(spl[1]);
+			auto tmax = number(spl[2]);
+			
+			if(tmin == UNSET) error("In 'times' the value '"+spl[0]+"' is not a number");
+			if(dt == UNSET) error("In 'times' the value '"+spl[1]+"' is not a number");
+			if(dt <= 0) error("In 'times' the timestep '"+spl[1]+"' must be positive");
+			
+			if(tmax == UNSET) error("In 'times' the value '"+spl[2]+"' is not a number");
+			
+			if(tmin >= tmax){
+				error("In 'times' the minimum time '"+tstr(tmin)+"' must be smaller than the maximum time '"+tstr(tmax)+"'");
+			}
+			
+			for(auto t = tmin; t < tmax; t += dt){
+				tims.push_back(t);
+			}
+		}
+		else{
+			auto spl = split(times,',');
+			for(auto i = 0u; i < spl.size(); i++){
+				auto val = spl[i];
+				auto num = number(val);
+				if(num == UNSET){
+					error("In 'times' the value '"+val+"' is not a number");
 				}
-				
-				tims.push_back(num);
+				else{
+					if(num < t_start || num > t_end){
+						error("In 'times' the value "+val+" is not between the start and end times");
+					}
+					
+					tims.push_back(num);
+				}
 			}
 		}
 	}
@@ -1336,8 +1369,8 @@ double DataSim::get_frac()
 			error("In 'frac' the value '"+frac+"' is not a number");
 		}
 		
-		if(fr <= 0 || fr > 1){
-			error("In 'frac' the value '"+frac+"' must be a number between 0 and 1");
+		if(fr < 0 || fr > 1){
+			error("In 'frac' the value '"+frac+"' must be a number between 0 and 1, inclusive");
 		}
 	}
 	

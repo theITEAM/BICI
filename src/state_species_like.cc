@@ -111,6 +111,96 @@ vector <double> StateSpecies::likelihood_markov(unsigned int e, const vector <un
 }
 
 
+/// Calculates total Markov likelihood (for diagnostic purporses)
+double StateSpecies::likelihood_markov_total() const 
+{ 
+	auto Li = 0.0;
+
+	for(auto e = 0u; e < sp.markov_eqn.size(); e++){	
+		const auto &me = sp.markov_eqn[e];
+		
+		const auto &me_vari = markov_eqn_vari[e];
+		
+		const auto &precalc = param_val.precalc;
+		
+		double va;
+		
+		auto &mvdiv = me_vari.div;
+		auto &val_t = me_vari.value_t;
+		
+		for(auto ti = 0u; ti < mvdiv.size(); ti++){
+			const auto &div = mvdiv[ti];
+			
+			auto val = val_t[ti];
+			if(val < 0){
+				if(val > -SMALLISH) val = 0;
+			}
+			
+			Li += -val*div.indfac_int;
+			
+			auto si = div.ind_trans.size();
+				
+			if(me.infection_trans && trans_tree_on){ // If an infection transition then works out specific probability individual
+				const auto &eq = eqn[me.eqn_ref];
+				const auto &lin = eq.lin;
+				if(!lin.on) emsg("Linearisation should be on");
+				for(const auto &it : div.ind_trans){
+					const auto &ind = individual[it.i];
+					const auto &iif = ind.ev[it.index].ind_inf_from;
+					auto p = iif.p;
+					
+					switch(p){
+					case OUTSIDE_INF:
+						va = eq.calculate_no_pop(ti,precalc);
+						break;
+						
+					case ENTER_INF: 
+						va = UNSET;
+						emsg("Should not be ENTER_INFb");
+						break;
+						
+					default:
+						{ // Note iif.w takes into account variation in infectivity
+							va = eq.calculate_pop_grad(iif.pref,ti,popcombw_value,precalc);
+						}
+						break;
+					}
+					
+					va = iif.w*dt*log_thresh(va);
+					if(me.ind_variation) va *= get_indfac(ind,me);
+				
+					Li += log(va);	
+				}
+			}
+			else{
+				switch(si){
+				case 0: break;
+				
+				case 1:
+					if(me.ind_variation){
+						Li += log(get_indfac(individual[div.ind_trans[0].i],me)*log_thresh(val));	
+					}
+					else{
+						Li += log(log_thresh(val));	
+					}
+					break;
+					
+				default:
+					if(me.ind_variation){
+						for(const auto &it : div.ind_trans) Li += log(get_indfac(individual[it.i],me));
+					}
+					Li += si*log(log_thresh(val));
+					break;
+				}
+			}
+		}
+	}
+	
+	return Li;
+}
+
+
+
 /// Calculates the change in Li_markov from adding/removing infection event from trans tree 
 double StateSpecies::change_trans_tree_Li_markov(unsigned int i, unsigned int e, double sign)
 {

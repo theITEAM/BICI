@@ -1483,6 +1483,8 @@ function param_command2(full_name,line,op)
 	
 	let par = create_new_param(pp,"normal");
 	
+	if(op == "mult") par.param_fac = true;
+
 	par.import_line = imp.line;
 
 	if(par.time_dep == true){
@@ -2892,39 +2894,106 @@ function sim_study_data_command()
 	
 	let lines = fi.te.split("\n");
 
-	for(let li = 0; li < lines.length; li++){
-		let lin = lines[li].trim();
+	let type="", command="", directory="", report="", spec_file="", spec_info=[], data_sim=[], graphs=[];
+		
+	let reading = "info";
+	for(let i = 0; i < lines.length; i++){
+		let li = lines[i];
+	
+		let j = 0; while(j < li.length && li.substr(j,1) != "=") j++;
+	
+		let fl = false;
+		if(j < li.length){
+			fl = true;
+			
+			let ta = li.substr(0,j).trim();
+			let value = li.substr(j+1).trim();
+			
+			switch(ta){
+			case "type": type = value; break;
+			case "command": command = value; break;
+			case "file": spec_file = value; break;
+			case "directory": directory = value; break;
+			case "report": report = remove_single_quote(value); break;	
+			case "data-sim": reading = "data-sim"; break;
+			case "graphs": reading = "graphs"; break;
+			default: fl = false; break;
+			}
+		}
+		
+		if(fl == false){
+			switch(reading){
+			case "info": spec_info.push(li); break;
+			case "data-sim": data_sim.push(li); break;
+			case "graphs": graphs.push(li); break;
+			}
+		}
+	}
+		
+		
+	model.sim_study_info = { type:type, command:command, directory:directory, report_name:report, spec_file:spec_file, spec_info:spec_info, data_sim: data_sim};
+
+	for(let li = 0; li < graphs.length; li++){
+		let lin = graphs[li].trim();
 		if(lin != ""){
 			let spl = lin.split("|");
 			
 			let i = 0;
 			
-			let gr = {x_label:spl[i], y_label:spl[i+1], xmin:spl[i+2], xmax:spl[i+3], ymin:spl[i+4], ymax:spl[i+5], ele:[]};
-			
-			i += 6;
+			let gr = {sec_title:spl[i], title:spl[i+1], x_label:spl[i+2], y_label:spl[i+3], xmin:spl[i+4], xmax:spl[i+5], ymin:spl[i+6], ymax:spl[i+7], zmin:Number(spl[i+8]), zmax:Number(spl[i+9]), log_x:spl[i+10], log_y:spl[i+11], red_grid:spl[i+12], ele:[]};
+	
+			i += 13;
 			
 			let nel = Number(spl[i]); i++;
-			
 			for(let j = 0; j < nel; j++){
-				let el = {type:spl[i], col:spl[i+1], lw:spl[i+2], line_type:spl[i+3], point_type:spl[i+4], key:spl[i+5], pos:[]};
-				i += 6;
+				let el;
 				
-				let np = Number(spl[i]); i++;
-			
-				for(let k = 0; k < np; k++){
-					let po = {x:spl[i], y:spl[i+1], min:spl[i+2], max:spl[i+3]};
-					i += 4;
-					el.pos.push(po);
+				let type = spl[i];
+				if(type == "grid"){
+					i++;
+					let value_x = [];
+					let nval_x = Number(spl[i]); i++;
+					for(let k = 0; k < nval_x; k++){
+						value_x[k] = Number(spl[i]); i++;
+					}
+					
+					let value_y = [];
+					let nval_y = Number(spl[i]); i++;
+					for(let k = 0; k < nval_y; k++){
+						value_y[k] = Number(spl[i]); i++;
+					}
+					
+					let n = nval_x*nval_y;
+					let grid_value = [];
+					for(let k = 0; k < n; k++){
+						if(spl[i] == "") grid_value[k] = false;
+						else grid_value[k] = Number(spl[i]); 
+						i++;
+					}
+				
+					el = {type:type, value_x:value_x, value_y:value_y, grid_value:grid_value};
 				}
+				else{
+					el = {type:type, col:spl[i+1], lw:spl[i+2], line_type:spl[i+3], point_type:spl[i+4], key:spl[i+5], pos:[]};
+					i += 6;
+					
+					let np = Number(spl[i]); i++;
 				
+					for(let k = 0; k < np; k++){
+						let po = {x:spl[i], y:spl[i+1], min:spl[i+2], max:spl[i+3]};
+						i += 4;
+						el.pos.push(po);
+					}
+				}
+					
 				gr.ele.push(el);
 			}
-			
+		
 			if(i+1 != spl.length) prr("size problem");
 			graph_list.push(gr);
 		}
 	}
-	
+
 	model.sim_study_data = graph_list;
 }
 

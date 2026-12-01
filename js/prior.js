@@ -28,7 +28,7 @@ function add_param_prior_buts(lay)
 function add_param_prior_content(lay)
 {
 	let y = 0;
-	let dy = 2.0;
+	let dy = prior_dy;
 	
 	let x = maximim_label_width() + 4;
 		

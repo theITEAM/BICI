@@ -499,6 +499,8 @@ const figures_text = "The following viewing options are available:\n• <b>Load<
 
 const textsize_text = "Used to change the text size in the interface. Useful for visually impaired or when generating figures.";
 
+const report_text = "This can be used to create a PDF report which sumarises an analysis.\nThe resolution sets the quality of images within the report (higher resolution takes longer to generate and more memory).";
+
 const import_text = "The following import options are available:\n• <b>Compartments</b> – Load multiple compartments from a file.\n• <b>Comp. Map</b> – Load multiple compartments represented by geographical boundary data from a GeoJSON file (geographical coordinates only).\n• <b>Transitions</b> – Load multiple transitions from a file.\nNote, when importing any existing compartments / transitions are removed.";
 
 

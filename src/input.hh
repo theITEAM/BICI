@@ -95,7 +95,6 @@ class Input                                // Stores information about the model
 		Mpi &mpi;                              // Stores information about mpi
 		
 	public:
-		void remove_escape_char(string &te) const;
 		
 	private:
 		vector <CommandLine> extract_command_line(vector <string> lines);

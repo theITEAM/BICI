@@ -489,24 +489,27 @@ function assign_processing_time()
 	let pro = imp.pro;
 	
 	let total_pt = 0;
-	/// Estimates time taken to process each command (based on file size) 
+	
+	// Estimates time taken to process each command (based on file size) 
 	for(let i = 0; i < pro.bscript.length; i++){
 		let pc = pro.bscript[i];
 		pc.pt = 1;
-		for(let j = 0; j < pc.tags.length; j++){
-			let tag = pc.tags[j];
-			if(tag.need_pt){
-				if(tag.value != undefined && tag.value.te != undefined){
-					let fac = 1;
-					
-					switch(pc.type){
-					case "comp-all": fac = 10; break;
-					case "param-stats-inf": case "pred-acc-inf": pc.pt = 0; fac = 0; break;
+		
+		switch(pc.type){
+		case "param-stats-inf": case "pred-acc-inf": pc.pt = 0; break;
+		default:
+			for(let j = 0; j < pc.tags.length; j++){
+				let tag = pc.tags[j];
+				if(tag.need_pt){
+					if(tag.value != undefined && tag.value.te != undefined){
+						let fac = 1;
+						if(pc.type == "comp-all") fac = 10;
+						
+						pc.pt += 0.1*tag.value.te.length*fac;
 					}
-					
-					pc.pt += 0.1*tag.value.te.length*fac;
 				}
 			}
+			break;
 		}
 		total_pt += pc.pt;
 	}

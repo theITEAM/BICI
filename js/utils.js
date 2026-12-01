@@ -189,6 +189,16 @@ function remove_quote(te)
 }
 
 
+/// Removes single quotation marks from a string
+function remove_single_quote(te)
+{
+	if(te.substr(0,1) == "'" && te.substr(te.length-1,1) == "'"){
+		te = te.substr(1,te.length-2);
+	}
+	return te;
+}
+
+
 /// Returns a darker version of a colour
 function dark_colour(col)
 { 

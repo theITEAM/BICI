@@ -298,7 +298,7 @@ void Input::create_equations(unsigned int per_start, unsigned int per_end)
 		for(auto i = 0u; i < sp.tra_gl.size(); i++){
 			//if(i%1000 == 0) cout << i << " / " << sp.tra_gl.size() << " trans" << endl;
 			auto &tr_gl = sp.tra_gl[i];
-				
+		
 			if(i%100 == 0) percentage(per_st+fr*i,100,sup);
 			if(tr_gl.branch == true && tr_gl.bp_set == BP_SET){
 				model.add_eq_ref(tr_gl.bp,hash_eqn);
@@ -3591,7 +3591,7 @@ void Input::exp_nm_convert()
 									list.push_back(k);
 								}
 							}
-								//zz
+							
 							if(time_vari == false){
 								tra.type = EXP_RATE_NM;
 								tra.dist_param[0].type = TRANS_NM_RATE;
@@ -3990,7 +3990,7 @@ void Input::add_waifw_data()
 						}
 						else{
 							for(auto p = 0u; p < model.species.size(); p++){
-								auto i = model.species[p].find_individual(val);
+								auto i = model.species[p].find_individual(val,NOT_CREATE_IND);
 								if(i != UNSET){ psel = p; isel = i; break;}
 							}
 							if(psel == UNSET) alert_import("In WAIFW data table cannot find individual '"+val+"' in the system.");
@@ -4645,7 +4645,7 @@ void Input::set_comp_global_convert()
 		for(auto cl = 0u; cl < sp.ncla; cl++) num += sp.cla[cl].ncomp;
 		
 		sp.comp_global_convert_set = false;
-		if(1 == 0 && sp.comp_gl.size()*num < CGC_MAX){ // TURN ON
+		if(true && sp.comp_gl.size()*num < CGC_MAX){
 			sp.comp_global_convert_set = true;
 			
 			auto &cgc = sp.comp_global_convert;

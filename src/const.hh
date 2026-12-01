@@ -28,7 +28,7 @@ const string default_file = "Execute/init.bici";     // This is used for windows
 
 const bool linear_markov_value_speedup = true;
 
-const string bici_version = "v0.94";                 // Sets the BICI version
+const string bici_version = "v0.95";                 // Sets the BICI version
 
 const bool equation_check = false;                   // This independently checks that equations are correct
 const bool debugging = false;                        // This turns on diagnostics (proposal.txt)
@@ -77,6 +77,9 @@ enum TransInfectionType { TRANS_INFECTION, TRANS_RECOVERY, TRANS_INF_UNCHANGE };
 // Different types of individuals
 enum IndType { UNOBSERVED_IND, OBSERVED_IND };
 
+// Different sources for individuals
+enum IndSourceType { ADD_IND_SO, NOT_ADD_IND_SO, A_IND_SO, NOT_CREATE_IND };
+
 // Different types of transition distribution
 enum TransType { EXP_RATE, EXP_MEAN, EXP_RATE_NM, EXP_MEAN_NM, GAMMA, ERLANG, LOG_NORMAL, WEIBULL, PERIOD };
 
@@ -87,7 +90,7 @@ enum IndFacRateType { IND_EFF_MULT, IND_EFF_DIV, FIX_EFF_MULT, FIX_EFF_DIV };
 enum TransVariety { NORMAL, SOURCE_TRANS, SINK_TRANS };
 
 // Different modes of operation
-enum Operation { SIM, INF, PPC, EXT, DATA_SIM, DATA_SHOW, DATA_DEL, DATA_CLEAR, TORNADO_SETUP, TORNADO_RESULT, SCAN_SETUP, SCAN_RESULT, COMPRESS, DECOMPRESS, MODE_UNSET };
+enum Operation { SIM, INF, PPC, EXT, DATA_SIM, DATA_SHOW, DATA_DEL, DATA_CLEAR, TORNADO_SETUP, TORNADO_RESULT, SCAN_SETUP, SCAN_RESULT, SCAN2D_SETUP, SCAN2D_RESULT, COMPRESS, DECOMPRESS, MODE_UNSET };
 
 // Different prior possibilities
 enum PriorPos { INVERSE_PR, UNIFORM_PR, POWER_PR, EXP_PR, NORMAL_PR, GAMMA_PR, LOG_NORMAL_PR, BETA_PR, BERNOULLI_PR, FIX_PR, DIRICHLET_PR, MDIR_PR, MVN_DEFAULT_PR, MVN_NORM_LKJ_PR, MVN_UNIFORM_LKJ_PR, MVN_INV_WISH_PR, MVN_JEF_PR, MVN_UNIFORM_PR, MVN_COR_PR, UNSET_PR };
@@ -126,7 +129,7 @@ enum ElementType { TEXT_EL, TIME_FLOAT_EL, FLOAT_EL, COMP_PROB_EL, COMP_PROB_NA_
 enum ErrorType { ERROR_FATAL, ERROR_WARNING };
 
 // Different types of line element
-enum GraphType { POINT_GT, LINE_GT, XERROR_GT, YERROR_GT};
+enum GraphType { POINT_GT, LINE_GT, XERROR_GT, YERROR_GT, GRID_GT, VERT_LINE_GT};
 
 // Different types of line
 enum LineType { SOLID_LINE, DASH_LINE, DOTTED_LINE};
@@ -283,9 +286,6 @@ enum LocalDir { LOCAL_FORWARD, LOCAL_REVERSE };
 // Sets different bound types on observation probabilities
 enum BoundType { LOWER_BOUND, LOWER_UPPER_BOUND };
 
-// Sets how markov equation is recalculated
-//enum RecalcMarkovType { RECALC, RECALC_PARA, USE_POP_DIF, USE_POP_DIF_FAC, USE_POP_DIF_TIME};
-
 // Sets diffent distribution for displaying text
 enum DistText { NORM_TE, LOGNORM_TE, WEIBULL_TE, GAMMA_TE, BETA_TE, NEGBINO_TE, BERN_TE, EXP_RATE_TE, EXP_MEAN_TE, POIS_TE, PERIOD_TE, INVERSE_TE, UNIFORM_TE, POWER_TE};
 
@@ -347,7 +347,7 @@ enum TotalObsType { EVENT_TOTAL, OBS_TOTAL, ILLEGAL_TRANS_TOTAL};
 
 enum TransNormDistType { EXP_DIST, NORM_DIST};
 
-enum ParamDirectSampleType { MARKOV_RATE_DS, MARKOV_POP_RATE_DS, EXP_RATE_NM_DS, EXP_MEAN_NM_DS, GAMMA_MEAN_DS, GAMMA_CV_DS, ERLANG_MEAN_DS, LOG_NORMAL_MEAN_DS, LOG_NORMAL_CV_DS, WEIBULL_SCALE_DS, NOT_SET_DS}; 
+enum ParamDirectSampleType { MARKOV_RATE_DS, MARKOV_MEAN_DS, MARKOV_POP_RATE_DS, MARKOV_POP_MEAN_DS, EXP_RATE_NM_DS, EXP_MEAN_NM_DS, GAMMA_MEAN_DS, GAMMA_CV_DS, ERLANG_MEAN_DS, LOG_NORMAL_MEAN_DS, LOG_NORMAL_CV_DS, WEIBULL_SCALE_DS, NOT_SET_DS}; 
 
 /************************** Numeric constants ******************************/
 
@@ -395,7 +395,6 @@ const auto GR_THRESH = 1.01;                      // Threshold for GR statistic
 
 const auto N_DISTGRID = 20u;                      // Determines how fine the distance grid should be
 
-//const auto N_REGRAFT_TRY = 5u;                    // Sets the number of regraft trys when sampling mutations
 const auto REGRAPFT_SAMPLER_DIV = 4u;             // How fine the divisions are for regrapf sampler
 const auto REGRAPFT_SAMPLER_NCOR = 20u;           // How many correlation divisions are used   
 const auto REGRAPFT_SAMPLER_NVAR = 50u;           // How many variance divisions are used 
@@ -407,7 +406,8 @@ const auto REGRAFT_START_SEARCH_MAX = 10u;        // Used to speed up sampling
 const auto REGRAFT_THRESH = 0.9999;               // Threshold used for sampling
 const auto REGRAPH_SAMPLER_MIN = 10u;             // Minimum number of elements in sampler
 
-const auto DIRECT_LOOP = 20u;                     // Number of loops for direct sampling
+const auto DIRECT_ITER_PROB = 0.6;                // For direct sampling this sets the probability of an iterative proposal
+const auto DIRECT_ITER_LOOP = 20u;                // Number of loops for direct sampling
 
 const auto MEM_FRAC_MAX = 0.8;                    // Maximum fraction of memory usable
 const auto MEM_FREE_MIN = 0.1;                    // Minimum fraction of memory available

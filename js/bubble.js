@@ -298,6 +298,7 @@ function add_bubble_buts(lay)
 		bubble_addtitle(cont,"X-axis range",{});
 		bubble_input(cont,"Minimum:",{type:"min"});
 		bubble_input(cont,"Maximum:",{type:"max"});
+		if(inter.graph.range_min.xmin > 0) bubble_addcheckbox(cont,0,"Log scale",inter.bubble.logx);
 		add_end_button(cont,"Default","Defaultaxis",{});	
 		add_end_button(cont,"OK","xaxisOK",{});	
 		break;
@@ -307,6 +308,7 @@ function add_bubble_buts(lay)
 		bubble_addtitle(cont,"Y-axis range",{});
 		bubble_input(cont,"Minimum:",{type:"min"});
 		bubble_input(cont,"Maximum:",{type:"max"});
+		if(inter.graph.range_min.ymin > 0) bubble_addcheckbox(cont,0,"Log scale",inter.bubble.logy);
 		add_end_button(cont,"Default","Defaultaxis",{});	
 		add_end_button(cont,"OK","yaxisOK",{});	
 		break;

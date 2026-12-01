@@ -80,37 +80,39 @@ function button_action(bu,action_type)
 	
 	switch(ac){
 	case "Tab":		
-		change_page({pa:val});
+		if(!bu.no_ac) change_page({pa:val});
 		break;
 		
 	case "PageSub":			
-		change_page({su:val});
+		if(!bu.no_ac) change_page({su:val});
 		break;
 		
 	case "PageSubSub":	
-		let pag = inter.page[inter.pa];
-		if(pag.sub[pag.index].index == val){
-			if(tab_name() == "Model" && subtab_name() == "Compartments"){
-				select_bubble_over();
-				let p = model.get_p();
-				let sp = model.species[p];
-				let bub = inter.bubble;
-				bub.radio = {value:sp.type};
-				bub.checkbox = {check:sp.trans_tree.check};
-				
-				bub.infection_cl = sp.infection_cl;		
-				let pos=[];
-				for(let cl = 0; cl < sp.ncla; cl++) pos.push({te:sp.cla[cl].name});
-				bub.infection_cl_pos = pos;		
+		if(!bu.no_ac){
+			let pag = inter.page[inter.pa];
+			if(pag.sub[pag.index].index == val){
+				if(tab_name() == "Model" && subtab_name() == "Compartments"){
+					select_bubble_over();
+					let p = model.get_p();
+					let sp = model.species[p];
+					let bub = inter.bubble;
+					bub.radio = {value:sp.type};
+					bub.checkbox = {check:sp.trans_tree.check};
+					
+					bub.infection_cl = sp.infection_cl;		
+					let pos=[];
+					for(let cl = 0; cl < sp.ncla; cl++) pos.push({te:sp.cla[cl].name});
+					bub.infection_cl_pos = pos;		
+				}
 			}
-		}
-		else{
-			change_page({susu:val});
+			else{
+				change_page({susu:val});
+			}
 		}
 		break;
 		
 	case "PageSubSubSub":	
-		change_page({sususu:val});
+		if(!bu.no_ac) change_page({sususu:val});
 		break;
 		
 	case "ClassTab":
@@ -615,7 +617,8 @@ function button_action(bu,action_type)
 		if(inter.dropdown.source == bu.source) inter.dropdown = {};
 		else{
 			let bub = inter.bubble;
-			if(bub && bub.lay_name == "Frame"){
+			
+			if(bub && bub.lay_name == "Frame" && !bu.source.no_close){
 				close_bubble();
 			}
 			inter.dropdown = {source:bu.source, style:bu.style};
@@ -2290,17 +2293,30 @@ function button_action(bu,action_type)
 		select_bubble_over();
 		inter.bubble.min = inter.graph.range.xmin;
 		inter.bubble.max = inter.graph.range.xmax;
+		inter.bubble.logx = copy(inter.graph.range.logx);
 		break;
 		
 	case "xaxisOK":
 		if(bubble_check_error() == false){
 			copy_back_to_source();
+			
+			let ill = false;
+			if(inter.bubble.logx.check == true){
+				if(inter.bubble.min <= 0){
+					inter.help = { title:"Problem with definition", te:"The minimum must be positive for a log scale axis."};
+					ill = true;
+				}
+			}
+			
 			if(inter.bubble.min >= inter.bubble.max){
 				inter.help = { title:"Ordering problem", te:"Minumum must be smaller than maximum"};
+				ill = true;
 			}
-			else{
+			
+			if(!ill){
 				inter.graph.range.xmin = inter.bubble.min;
 				inter.graph.range.xmax = inter.bubble.max;
+				inter.graph.range.logx = inter.bubble.logx;
 				inter.graph.set_axes();
 				close_bubble();
 			}
@@ -2311,17 +2327,30 @@ function button_action(bu,action_type)
 		select_bubble_over();
 		inter.bubble.min = inter.graph.range.ymin;
 		inter.bubble.max = inter.graph.range.ymax;
+		inter.bubble.logy = copy(inter.graph.range.logy);
 		break;
 		
 	case "yaxisOK":
 		if(bubble_check_error() == false){
 			copy_back_to_source();
+			
+			let ill = false;
+			if(inter.bubble.logy.check == true){
+				if(inter.bubble.min <= 0){
+					inter.help = { title:"Problem with definition", te:"The minimum must be positive for a log scale axis."};
+					ill = true;
+				}
+			}
+			
 			if(inter.bubble.min >= inter.bubble.max){
 				inter.help = { title:"Ordering problem", te:"Minumum must be smaller than maximum"};
+				ill = true;
 			}
-			else{
+			
+			if(ill == false){
 				inter.graph.range.ymin = inter.bubble.min;
 				inter.graph.range.ymax = inter.bubble.max;
+				inter.graph.range.logy = inter.bubble.logy;
 				inter.graph.set_axes();
 				close_bubble();
 			}
@@ -2590,26 +2619,13 @@ function button_action(bu,action_type)
 		break;
 	
 	case "FigDelete":
-		{
-			let i = bu.op.i;
-			let figs = inter.figures;
-			let subfig = figs.fig[figs.sel].subfig;
-			
-			subfig.splice(i,1);
-			if(subfig.length == 0){
-				figs.fig.splice(figs.sel);
-				if(figs.sel == figs.fig.length){
-					if(figs.sel == 0){
-						initialise_pages();
-						change_page({pa:"Model",su:"Compartments"});
-					}
-					else{
-						figs.sel--;
-					}
-				}
-			}
-			close_bubble();
-		}
+		delete_figure(bu.op.i);
+		close_bubble();
+		break;
+	
+	case "SimStudyReport":
+		inter.report_radio = {value:"Sim. Study"};
+		report();
 		break;
 	
 	case "NewFigure":
@@ -2785,7 +2801,7 @@ function button_action(bu,action_type)
 		break;
 		
 	case "DoneColour":
-		inter.graph.init = undefined;
+		inter.graph.reset();
 		close_bubble();	
 		break;
 		
@@ -2878,6 +2894,14 @@ function button_action(bu,action_type)
 		
 	case "OutputParams":
 		start_worker("Output Params",{name:tab_name()});	
+		break;
+		
+	case "Report":
+		change_bubble_mode("ReportOptions");
+		break;
+		
+	case "ReportStart":
+		report();
 		break;
 		
 	case "GridIcon":

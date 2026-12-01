@@ -1,82 +1,16 @@
-NEW NEW UPDATE:
-CHRIS
-- Introduced "Direct sampling". For parameters where it is possible to (approximately or exactly) resample their gvalue 
-- Made alteration to how MCMC proposal are dynamically adjusted 
-- Added "Text Size" option to the drop-down menu.
-- Added "Add to figure" option and "Figure" page for generating multi-panel figures.
-- Added the possiblity to scale up label sizes in graphs (needed )
-- Added a new type of proposal for events (IND_EVENT_RESAMPLE_PROP). This uses normal/exp approximations to transition distributions to sample individual events. This was added because of poor mixing when coefficient of variation becomes small.   
-- In the simulation study approaches introduced an extinction criterion (this is useful because it filters out epidemics which natally die out early o
-n) 
-- Added a way to incorporate observation parameter under data simnulation through the "<<name,value,prior>>" format.
-- Tested 'data-sim' in core core for all data types.
-- Create the file "README_core_code.md" which gives a description of how to interact with the core BICI code.
-- Appendix D has been added to the manual which lists all BICI operations.
-- Wrote a summary of the software at the start of the code (bici.cc)
-- Tested simulation of all different data types using the interface (including new genetic data types)
-- Added two new visualisations givein the "infectors" and "infectees" of a selected individual. 
-- Added two new proposals which switch (potentially) multiple onward infections between two branch coming out of a node: TRANS_TREE_SWAP_INF_EV_PROP (selects certain number of infections to transfer) and TRANS_TREE_SWAP_INF_EV_PROP2 (selects a certain time period over which the swaps occur). 
-- Added in two types of proposals which account for genetic obserations in transmission tree propsoals (REGRAFT_WITH_OBS2, REGRAFT_WITH_OBS3)
-- Added new sampler for improved samping of mutation number on the tree: TRANS_TREE_MUT_ORIGIN_PROP, TRANS_TREE_MUT_SAMPLE_PROP
-- Added a new proposal which act during burnin to push state towards the genetic observations (otherwise this procerss can be very slow)
-- Got "Ext" mode working with transmission trees
-- Check that population within infection transitions are defined as "infected" for transmission trees
-- Only display a subset of a data table when it's very large (found to be a problem for simulated genetic data)
-- Correct problem when two species and only one set with transmission tree
-- A new type of data "WAIFW" data has been added. This store which infector, infectee pair, which allows for calculation of "infector prediction accuracy" (the proportion of time the infectee is correctly infered).
-- Wrote diagnostic code to ensure prob_if and prob_fi are corrrectly calculated for regraft on tree.
-- Test genetic data on all the example models in BICI.
-- Changed how phylogentic tree are output ("...name" is used instead of "name...", labels are sensible scaled, etc..);
-- Corrected bug on phylogentic tree out which was showing 50% instead of 100% at tips. 
-- Added possibility of different data type the the time points at which genetic measurements are made (e.g. immediately after a infection time point)
-- For "First Inf. Comp." added possbilities for entering infection and outside infeciton
-- Got simulation study (tornado and scan) working on Windows
-- Added statistics for transmission tree parameter (e.g. t^root) into param-stats-inf
-
-NEW UPDATE:
-GRANT
-- Correct issue with saving single file from the interface (new lines were not be created at the end of files)
-- Got memory usage showing again (accidentally turned off a line when working with Mac version!)
-- Got missing BD363 working (script+directory version with no carraige return at end missing last line).
-
-CHRIS
-- Corrected problem with 'set_low_mem' function (it was behaving differently for single file/data directory). Also set the threshold memory allocation for code to be higher (200MB instead of 50MB).
-
-
-
-
-
-
-
-
-UPDATES:
-JAMIE 
-- Added error message when fixed effect in model but not explicitly defined
-- Corrected accumulation of numerical errors under simulation
+ssh gaia.bioss.ac.uk
 
 GRANT
-- Corrected error with output of vectors (introduced from a memory-saving approach)
-- Made changes to make inconsistent events less likely (the likelihood of a wrong event has been increased). Error message should flag if inconsistent observations and state.
+- Corrected problem when parameter is removed from model for reasons of numerical efficiency (e.g. \beta*{I}+0*m)
 
 CHRIS
-- Tested transmission tree models against ones sampled directly to see if they produce the same results. Removed bugs.
-- Placed limitation on analysing genetic data (repeated infection not allowed due to the difficulty of analysis) 
-- Corrected transtree plot in interface (problem with infection entering at start time).
-- Added extra line on interface description if line incomplete (otherwise the file could not be reloaded).
-- Corrected problem with y-label in interface not showing when they are very small.
-
-UPDATES for v0.94:
-
-GRANT
-- Added equations to thresholds in dynamic parameter simulation.
- 
-JAMIE
-- Got example "scen-4-1.bici" working (corrected an issue with joint proposal on individual effect covariances / individual effects).
-
-CHRIS
-- Under simulation, changed from individuals attached to Markov equations to individuals attached to transitions. This allows for simulation of initial state under inference with observed transitions to be much more efficient.
-- Added an optimised way of sampling from individuals under simulation (split ‘indfac’ into sections of different size and do importance sampling on those sections).
-- Corrected examples S4.2, S4.3, S4.6 to being population-based models.
-- Changed spacing on inference options page to avoid window becoming too small.
-- Corrected mistake when bubble was opened on correlation plot errors occurred when changing view.
-- Corrected problem when navigating away from page with an animation playing.
+- Added the possibility for creating "reports", pdf summaries of analysis (e.g. shows model, data, parameter estimates and main output plots under inference). This can be found on the main dropdown menu. 
+- "Reports" for simulation studies. 
+- Add possibility of log on the axes
+- Got log axes to be used by default when scan is done on the log scale
+- Corrected direct samples for exp(mean) distribution
+- Added prior into direct samples
+- Extended iterative direct samples for all distribution types
+- Corrected problem with ABC-SMC not working when no observations made
+- When exporting image of table truncates when too large (to avoid huge canvas being generated)
+- Corrected problem with loading parameter factors

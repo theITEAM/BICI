@@ -257,7 +257,7 @@ class Layer
 			let bu = this.but[i];
 			
 			if(bu.x < x2 && bu.x+bu.dx > x1 && bu.y < y2 && bu.y+bu.dy > y1){
-				if(!(not_plot && find_in(not_plot,bu.type) != undefined)){				
+				if(!(not_plot && find_in(not_plot,bu.type) != undefined && !bu.print)){				
 					let ov = false;
 					if(this.index == inter.over.layer && i == inter.over.i) ov = true;
 					this.plot_button(bu,ov);
@@ -494,13 +494,13 @@ class Layer
 			if(op.disable == true) ac = undefined;
 		}
 	
-		this.add_button({value:value, x:xx, y:yy, dx:1.2, dy:1.2, ac:ac, type:"RadioButton", source:source, back_col:back_col});
+		this.add_button({value:value, x:xx, y:yy, dx:1.2, dy:1.2, ac:ac, type:"RadioButton", source:source, back_col:back_col, print:op.print});
 		
 		let dx; 
 		if(source.param) dx = plot_param_info(te,si_radio).w+0.4;
 		else dx = text_width(te,fo)+0.4;
 		
-		this.add_button({te:te, x:xx+1.2, y:yy+0.1, dx:dx, dy:1, type:"RadioButtonText", source:source, col:BLACK, fo:fo, back_col:back_col});
+		this.add_button({te:te, x:xx+1.2, y:yy+0.1, dx:dx, dy:1, type:"RadioButtonText", source:source, col:BLACK, fo:fo, back_col:back_col, print:op.print});
 		
 		return x + text_width(te,get_font(si_radio))+3;
 	}
@@ -1231,7 +1231,7 @@ class Layer
 	initialise_buttons() 
 	{
 		this.but=[];
-	
+
 		switch(this.name){
 		case "Screen": add_screen_buts(this); break;
 		case "Logo": add_logo_buts(this); break;
@@ -1281,7 +1281,7 @@ class Layer
 		case "Expand": this.add_expand_buts(); break;
 		case "DescriptionContent": add_description_content(this); break;
 		case "InitialPopulationContent": add_initial_population_content(this); break;
-		case "TableContent": add_table_content(this,this.op.table,WHITE,1.7); break;
+		case "TableContent": add_table_content(this,this.op.table,WHITE,table_line_height); break;
 		case "WarningContent": model.add_warning_content(this); break;
 		case "ParamValueContent": add_param_value_content(this); break;
 		case "ParamPriorContent": add_param_prior_content(this); break;
@@ -1309,6 +1309,7 @@ class Layer
 		case "AnimControls": inter.graph.add_animcontrol_buts(this); break;
 		case "SamplingCheckbox": sampling_checkbox(this); break;
 		case "Figures": add_figure_content(this); break;
+		case "Mask": add_mask_content(this); break;
 		default: error("Layer "+this.name+" not recognised"); break;
 		}
 	}

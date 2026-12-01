@@ -856,25 +856,57 @@ void Proposal::MH(State &state)
 	if(pl) state.check("mh after");
 }
 
-
-/// Sets a probability distribution for shape parameter
-double Proposal::shape_probability(double shape, double shape_m_one_sum, double shape_sum, double num_trans) const 
-{
-	return (shape-1)*shape_m_one_sum + shape*shape_sum + shape*log(shape)*num_trans - lgamma(shape)*num_trans;
-}
  
- 
-/// Sets the probability distribution for variance parameter
-double Proposal::var_probability(double va, double logx_sum, double logx_sq_sum, double num_trans) const 
+/// Finds the likelihood for iterative procedure
+double Proposal::Li_iterative(ParamDirectSampleType type, double val, double q1, double q2, double ratio, double num_trans, unsigned int pri, const vector <double> &precalc) const 
 {
-	return -0.5*num_trans*log(va) - 0.5*(logx_sq_sum +0.5*logx_sum*va + 0.25*num_trans*va*va)/va;
-}
-
-
-/// Sets the probability distribution for weibull distribution for scale parameter
-double Proposal::wei_sca_probability(double va, double pow_sum, double shape, double num_trans) const 
-{
-	return -num_trans*shape*log(va) - pow_sum/pow(va,shape);
+	auto Li = 0.0;
+	
+	if(pri != UNSET) Li += prior_probability(val,model.prior[pri],precalc,model.eqn);
+	
+	switch(type){
+	case MARKOV_RATE_DS: case EXP_RATE_NM_DS: case MARKOV_POP_RATE_DS:
+		Li += num_trans*log(val) - q1*val;
+		break;
+		
+	case MARKOV_MEAN_DS: case EXP_MEAN_NM_DS: case MARKOV_POP_MEAN_DS:
+		Li += num_trans*log(1.0/val) - q1/val;
+		break;
+		
+	case GAMMA_MEAN_DS: case ERLANG_MEAN_DS:
+		Li += q2*log(1.0/val) - q1/val;
+		break;
+		
+	case GAMMA_CV_DS:
+		{
+			val *= ratio;
+			auto shape = 1/(val*val);
+			Li += (shape-1)*q1 + shape*q2 + shape*log(shape)*num_trans - lgamma(shape)*num_trans;
+		}
+		break;
+	
+	case LOG_NORMAL_MEAN_DS:
+		{
+			Li += -(1.0/(2*q2))*(-2*(q1+num_trans*q2/2)*log(val)+num_trans*log(val)*log(val));
+		}
+		break;
+	
+	case LOG_NORMAL_CV_DS:
+		{
+			val *= ratio;
+			auto va = log(1+val*val);  
+			Li += -0.5*num_trans*log(va) - 0.5*(q2 +0.5*q1*va + 0.25*num_trans*va*va)/va;
+		}
+		break;
+		
+	case WEIBULL_SCALE_DS:
+		Li += -num_trans*q2*log(val) - q1/pow(val,q2);
+		break;
+		
+	default: emsg("Problem");
+	}
+	
+	return Li;
 }
 
 	
@@ -882,14 +914,20 @@ double Proposal::wei_sca_probability(double va, double pow_sum, double shape, do
 void Proposal::direct_sample(State &state)
 {	
 	auto pl = false;
+
 	if(pl) state.check("direct sample before");
 	
 	if(param_list.size() != 1) emsg("Should be only one parameter");
 
 	auto th = param_list[0];
 	
-	const auto &dsi = model.direct_sample[model.param_vec[th].direct_sample_ref];
-
+	const auto &pv = model.param_vec[th];
+	
+	auto pri = UNSET;
+	if(pv.variety == PRIOR_PARAM) pri = pv.prior_ref;
+	
+	const auto &dsi = model.direct_sample[pv.direct_sample_ref];
+	
 	auto T = model.details.T;
 	auto dt = model.details.dt;
 	
@@ -906,6 +944,10 @@ void Proposal::direct_sample(State &state)
 	
 	auto spe = dsi.second_param_eqn;
 
+	auto num_trans = 0.0;                           // Total number of transitions
+	
+	auto q1 = 0.0, q2 = 0.0;                    // Used to keep trck of sums
+	
 	if(spe != UNSET){
 		second_param = model.eqn[spe].calculate_param(precalc);
 		
@@ -925,37 +967,29 @@ void Proposal::direct_sample(State &state)
 		default: break;
 		}
 	}
-		
-	auto num_trans = 0.0;                           // Total number of transitions
 	
-	auto val_sum = 0.0;                             // Used for Markov equations
-	auto cx_sum = 0.0;                              // Used for gamma mean
-	auto shape_m_one_sum = 0.0, shape_sum = 0.0;    // Used for gamma cv
-	auto logdtdiv_sum = 0.0;                        // Used for lognormal mean
-	auto logx_sum = 0.0, logx_sq_sum = 0.0;         // Used for lognormal cv
-	auto pow_sum = 0.0;                             // Used for Weibull distribution
-     
 	for(auto m : dsi.list){
 		switch(type){
-		case MARKOV_RATE_DS:
+		case MARKOV_RATE_DS: case MARKOV_MEAN_DS:
 			{
 				auto &me_vari = ssp.markov_eqn_vari[m];
 
 				auto &mvdiv = me_vari.div;
 				auto &val_t = me_vari.value_t;
+				
 				for(auto ti = 0u; ti < mvdiv.size(); ti++){	
 					auto &div = mvdiv[ti];
 					
 					auto val = val_t[ti];
 					if(val < 0) val = 0;
 					
-					val_sum += val*div.indfac_int;
+					q1 += val*div.indfac_int;
 					num_trans += div.ind_trans.size();
 				}
 			}
 			break;
 		
-		case MARKOV_POP_RATE_DS:
+		case MARKOV_POP_RATE_DS: case MARKOV_POP_MEAN_DS:
 			{
 				auto tr = m;
 				const auto &tn = ssp.trans_num[tr];
@@ -964,7 +998,7 @@ void Proposal::direct_sample(State &state)
 				for(auto ti = 0u; ti < T; ti++){
 					auto i = tn[ti];
 					if(i < 0){ nfa++; return;}
-					val_sum += tnm[ti];
+					q1 += tnm[ti];
 					num_trans += i;
 				}
 			}
@@ -1018,50 +1052,51 @@ void Proposal::direct_sample(State &state)
 							case EXP_RATE_NM_DS:
 								{
 									auto c = dt*first_param/value;
-									cx_sum += c*dtdiv;
+									q1 += c*dtdiv;
 								}
 								break;
 							
 							case EXP_MEAN_NM_DS:
 								{
 									auto c = dt*value/first_param;
-									cx_sum += c*dtdiv;
+									q1 += c*dtdiv;
 								}
 								break;
 								
 							case GAMMA_MEAN_DS: case ERLANG_MEAN_DS:
 								{
 									auto c = value*dt*shape/first_param;
-									cx_sum += c*dtdiv;
-									shape_sum += shape;
+									q1 += c*dtdiv;
+									q2 += shape;
 								}
 								break;
 							
 							case GAMMA_CV_DS:
 								{
 									auto mean = first_param/dt;
-									shape_m_one_sum += log(dtdiv);
-									shape_sum += -dtdiv/mean-log(mean);
+									q1 += log(dtdiv);
+									q2 += -dtdiv/mean-log(mean);
 								}
 								break;
 							
 							case LOG_NORMAL_MEAN_DS:
 								{
-									logdtdiv_sum += log(dtdiv*dt*value/first_param);
+									q1 += log(dtdiv*dt*value/first_param);
 								}
 								break;
 								
 							case LOG_NORMAL_CV_DS:
 								{
 									auto d = log(dtdiv*dt/first_param);
-									logx_sum += d;
-									logx_sq_sum += d*d;
+									q1 += d;
+									q2 += d*d;
 								}
 								break;
 
 							case WEIBULL_SCALE_DS:
 								{
-									pow_sum += pow(dtdiv*dt*value/first_param,shape);
+									q1 += pow(dtdiv*dt*value/first_param,shape); 
+									q2 = shape;
 								}
 								break;
 							
@@ -1083,163 +1118,153 @@ void Proposal::direct_sample(State &state)
 
 	if(num_trans == 0){ nfa++; return;}
 	
+	auto iterative = false;
+	
+	auto iter_prob = DIRECT_ITER_PROB;
+	iter_prob = 0;
+	
 	switch(type){
 	case MARKOV_RATE_DS: case MARKOV_POP_RATE_DS:
-		{
+		if(ran() < iter_prob) iterative = true;
+		else{
 			auto alpha = num_trans+1;
 		
-			auto beta = val_sum/value;
+			auto beta = q1/value;
 			auto mean = alpha/beta;
 				
 			auto cv = 1/sqrt(alpha);
-			//cout << alpha << " " << beta << " " << mean << " " << cv << " alp beta\n";
-		
-			probfi = gamma_probability(value,mean,cv);
-			value_new = gamma_sample(mean,cv,warn);
-			probif = gamma_probability(value_new,mean,cv);
+
+			probfi = gamma_normal_probability(value,mean,cv);
+			value_new = gamma_normal_sample(mean,cv,warn);
+			probif = gamma_normal_probability(value_new,mean,cv);
+		}
+		break;	
+	
+	case MARKOV_MEAN_DS: case MARKOV_POP_MEAN_DS:
+		if(ran() < iter_prob) iterative = true;
+		else{
+			auto alpha = num_trans-1;
+			auto beta = q1*value;
+			
+			probfi = inv_gamma_probability(value,alpha,beta);
+			value_new = inv_gamma_sample(alpha,beta);
+			probif = inv_gamma_probability(value_new,alpha,beta);
 		}
 		break;	
 		
 	case EXP_RATE_NM_DS:
-		{
+		if(ran() < iter_prob) iterative = true;
+		else{
 			auto alpha = num_trans+1;
 			if(alpha < 1){ nfa++; return;}
-			auto beta = cx_sum;
+			auto beta = q1;
 	
 			auto cv = 1.0/sqrt(alpha);
 			auto mean = alpha/beta;
 			
-			probfi = gamma_probability(value,mean,cv);
-			value_new = gamma_sample(mean,cv,warn);
-			probif = gamma_probability(value_new,mean,cv);
+			probfi = gamma_normal_probability(value,mean,cv);
+			value_new = gamma_normal_sample(mean,cv,warn);
+			probif = gamma_normal_probability(value_new,mean,cv);
 		}
 		break;		
 		
 	case EXP_MEAN_NM_DS:
-		{
+		if(ran() < iter_prob) iterative = true;
+		else{
 			auto alpha = num_trans-1;
 			if(alpha < 2){ nfa++; return;}
 	
-			probfi = inv_gamma_probability(value,alpha,cx_sum);
-			value_new = inv_gamma_sample(alpha,cx_sum);
-			probif = inv_gamma_probability(value_new,alpha,cx_sum);
+			probfi = inv_gamma_probability(value,alpha,q1);
+			value_new = inv_gamma_sample(alpha,q1);
+			probif = inv_gamma_probability(value_new,alpha,q1);
 		}
 		break;		
 						
 	case GAMMA_MEAN_DS:	case ERLANG_MEAN_DS:
-		{
-			auto alpha = shape_sum-1;
+		if(ran() < iter_prob) iterative = true;
+		else{
+			auto alpha = q2-1;
 			if(alpha < 2){ nfa++; return;}
 	
-			probfi = inv_gamma_probability(value,alpha,cx_sum);
-			value_new = inv_gamma_sample(alpha,cx_sum);
-			probif = inv_gamma_probability(value_new,alpha,cx_sum);
-		}
-		break;
-	
-	case GAMMA_CV_DS:	 // Uses MCMC to explore distribution
-		{
-			auto sh = shape;
-			auto L = shape_probability(sh,shape_m_one_sum,shape_sum,num_trans);
-	
-			for(auto loop = 0u; loop < DIRECT_LOOP; loop++){
-				auto sh_p = sh + normal_sample(0,si,warn);
-				if(sh_p > 0){
-					auto L_p = shape_probability(sh_p,shape_m_one_sum,shape_sum,num_trans);
-					auto dL = L_p-L;
-					auto al = exp(dL);
-					if(ran() < al){
-						if(dL < 0) probif += dL; else probfi += -dL;
-						L = L_p;
-						sh = sh_p;
-						update_si(ACCEPT);
-					}
-					else{
-						update_si(REJECT);
-					}
-				}
-			}
-			
-			auto second_param_new = 1.0/sqrt(sh);
-			value_new = value*second_param_new/second_param;
+			probfi = inv_gamma_probability(value,alpha,q1);
+			value_new = inv_gamma_sample(alpha,q1);
+			probif = inv_gamma_probability(value_new,alpha,q1);
 		}
 		break;
 	
 	case LOG_NORMAL_MEAN_DS:
-		{		
+		if(ran() < iter_prob) iterative = true;
+		else{
 			auto var_samp = var/num_trans;
 			
 			auto cv_samp = sqrt(exp(var_samp)-1);
-			if(cv_samp < CV_MIN){ nfa++; return;}
+		
+			auto mean_samp = exp((q1/num_trans) + var/2 + var_samp/2);
 			
-			auto mean_samp = exp((logdtdiv_sum/num_trans) + var/2 + var_samp/2);
-			
-			probfi = lognormal_probability(value,mean_samp,cv_samp);
-			value_new = lognormal_sample(mean_samp,cv_samp,warn);
-			probif = lognormal_probability(value_new,mean_samp,cv_samp);
+			// This is only approximately log-normal distributed
+			probfi = lognormal_normal_probability(value,mean_samp,cv_samp);
+			value_new = lognormal_normal_sample(mean_samp,cv_samp,warn);
+			probif = lognormal_normal_probability(value_new,mean_samp,cv_samp);
 		}
 		break;
 	
+	case GAMMA_CV_DS:	
 	case LOG_NORMAL_CV_DS:
-		{
-			auto va = var;
-			
-			auto L = var_probability(va,logx_sum,logx_sq_sum,num_trans);
-	
-			for(auto loop = 0u; loop < DIRECT_LOOP; loop++){
-				auto va_p = va + normal_sample(0,si,warn);
-				if(va_p > 0){
-					auto L_p = var_probability(va_p,logx_sum,logx_sq_sum,num_trans);
-					auto dL = L_p-L;
-					auto al = exp(dL);
-					if(ran() < al){
-						if(dL < 0) probif += dL; else probfi += -dL;
-						L = L_p;
-						va = va_p;
-						update_si(ACCEPT);
-					}
-					else{
-						update_si(REJECT);
-					}
-				}
-			}
-			
-			auto second_param_new = sqrt(exp(va)-1);
-			
-			value_new = value*second_param_new/second_param;
-		}
-		break;
-		
-	case WEIBULL_SCALE_DS:
-		{
-			auto va = value;
-		
-			auto L = wei_sca_probability(va,pow_sum,shape,num_trans);
-	
-			for(auto loop = 0u; loop < DIRECT_LOOP; loop++){
-				auto va_p = va + normal_sample(0,si,warn);
-				if(va_p > 0){
-					auto L_p = wei_sca_probability(va_p,pow_sum,shape,num_trans);
-					auto dL = L_p-L;
-					auto al = exp(dL);
-					if(ran() < al){
-						if(dL < 0) probif += dL; else probfi += -dL;
-						L = L_p;
-						va = va_p;
-						update_si(ACCEPT);
-					}
-					else{
-						update_si(REJECT);
-					}
-				}
-			}
-			
-			value_new = va;
-		}
+	case WEIBULL_SCALE_DS: 
+		iterative = true; 
 		break;
 		
 	default: emsg("res prob"); break;
 	}
+	
+	if(iterative){  // Iterative sampling
+		auto ratio = 1.0;
+		
+		switch(type){
+		case MARKOV_RATE_DS: q1 /= value; break;
+		case MARKOV_MEAN_DS: q1 *= value; break;
+		case EXP_RATE_NM_DS: break;
+		case EXP_MEAN_NM_DS: break;
+		case GAMMA_MEAN_DS: break;
+		case GAMMA_CV_DS: ratio = second_param/value; break;
+		case ERLANG_MEAN_DS: break;
+		case LOG_NORMAL_MEAN_DS: q2 = var; break;
+		case LOG_NORMAL_CV_DS: ratio = second_param/value; break;
+		case WEIBULL_SCALE_DS: break;
+		case MARKOV_POP_RATE_DS: q1 /= value; break;
+		case MARKOV_POP_MEAN_DS: q1 *= value; break;
+		default: emsg("prob"); break;
+		}
+		
+		auto val = value;
+	
+		const auto &precalc = state.param_val.precalc;
+
+		auto L = Li_iterative(type,val,q1,q2,ratio,num_trans,pri,precalc);
+
+		for(auto loop = 0u; loop < DIRECT_ITER_LOOP; loop++){
+			auto val_p = val + normal_sample(0,si,warn);
+			if(val_p > 0){
+				auto L_p = Li_iterative(type,val_p,q1,q2,ratio,num_trans,pri,precalc);
+				auto dL = L_p-L;
+				auto al = exp(dL);
+				if(ran() < al){
+					if(dL < 0) probif += dL; else probfi += -dL;
+					L = L_p;
+					val = val_p;
+					update_si(ACCEPT);
+				}
+				else{
+					update_si(REJECT);
+				}
+			}
+		}
+			
+		value_new = val;
+	}
+	
+
+	if(warn != "" || probif == LI_WRONG || probfi == LI_WRONG){ nfa++; return;}
 	
 	auto &param_val = state.param_val;
 
@@ -1256,7 +1281,7 @@ void Proposal::direct_sample(State &state)
 	auto like_ch = state.update_param(affect_like);
 	
 	auto al = calculate_al(like_ch,probfi-probif);
-
+	
 	if(pl) print_like(like_ch);
 
 	if(pl) cout << al << "al" << endl;
@@ -3400,12 +3425,14 @@ double Proposal::calculate_al(const Like &like_ch, double dprob) const
 
 /// Gets information about direct sampling
 string Proposal::proposal_warning() const
-{
-	if(type == DIRECT_SAMPLE_PROP){
-		stringstream ss;
+{ 
+	if(false){ // TURN OFF
+		if(type == DIRECT_SAMPLE_PROP){
+			stringstream ss;
 		
-		ss << model.param_vec_name(param_list[0]) << ": " << print_ac(nac,ntr);
-		return ss.str();
+			ss << model.param_vec_name(param_list[0]) << ": " << print_ac(nac,ntr);
+			return ss.str();
+		}
 	}
 	
 	return "";

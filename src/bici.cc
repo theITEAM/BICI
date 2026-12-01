@@ -94,30 +94,45 @@ int main(int argc, char** argv)
 	case TORNADO_SETUP:
 		{
 			SimStudy sim_study;
-			sim_study.tornado_setup(spec_file,ext_factor,file);
+			sim_study.tornado_setup(spec_file,ext_factor,file,argc,argv);
 		}
 		return 0;
 		
 	case TORNADO_RESULT:
 		{
 			SimStudy sim_study;
-			sim_study.tornado_result(spec_file,ext_factor,no_question,file);
+			sim_study.tornado_result(spec_file,ext_factor,no_question,file,argc,argv);
 		}
 		return 0;
 		
 	case SCAN_SETUP:
 		{
 			SimStudy sim_study;
-			sim_study.scan_setup(spec_file,ext_factor,file);
+			sim_study.scan_setup(spec_file,ext_factor,file,argc,argv);
 		}
 		return 0;
 		
 	case SCAN_RESULT:
 		{
 			SimStudy sim_study;
-			sim_study.scan_result(spec_file,ext_factor,no_question,file);
+			sim_study.scan_result(SCAN_PLOT,spec_file,ext_factor,no_question,file,argc,argv);
 		}
 		return 0;
+	
+	case SCAN2D_SETUP:
+		{
+			SimStudy sim_study;
+			sim_study.scan2d_setup(spec_file,ext_factor,file,argc,argv);
+		}
+		return 0;
+		
+	case SCAN2D_RESULT:
+		{
+			SimStudy sim_study;
+			sim_study.scan_result(SCAN2D_PLOT,spec_file,ext_factor,no_question,file,argc,argv);
+		}
+		return 0;
+	
 	
 	default: break;
 	}
@@ -296,6 +311,7 @@ int main(int argc, char** argv)
 		
 	case TORNADO_RESULT: case TORNADO_SETUP: 
 	case SCAN_RESULT: case SCAN_SETUP: 
+	case SCAN2D_RESULT: case SCAN2D_SETUP: 
 		emsg("Should not be here");
 		break;
 
@@ -468,11 +484,13 @@ vector <BICITag> get_tags(vector <string> &sec, Operation &mode, ExtFactor &ext_
 			}
 		}
 		
-		if(te == "tornado" || te == "tornado-res" || te == "scan" || te == "scan-res"){
+		if(te == "tornado" || te == "tornado-res" || te == "scan" || te == "scan-res" || te == "scan2d" || te == "scan2d-res"){
 			if(te == "tornado") mode_new = TORNADO_SETUP;
 			if(te == "tornado-res") mode_new = TORNADO_RESULT;
 			if(te == "scan") mode_new = SCAN_SETUP;
 			if(te == "scan-res") mode_new = SCAN_RESULT;
+			if(te == "scan2d") mode_new = SCAN2D_SETUP;
+			if(te == "scan2d-res") mode_new = SCAN2D_RESULT;
 			
 			if(i+1 == N) alert_input("There must be a file declaration after '"+te+"' that specifies the data.");
 			else{

@@ -8,7 +8,7 @@
 // 67000 lines of code (25/02/26)
 // 71740 lines of code (01/07/26)
 
-let bici_version = "v0.94";                       // Sets the BICI version
+let bici_version = "v0.95";                       // Sets the BICI version
 
 let ver="windows";                                // Determines platform
 //let ver="linux";                                // Use this if working on linux
@@ -16,7 +16,7 @@ let ver="windows";                                // Determines platform
 
 let mac_temp_dir = "/tmp/BICI_files/";
 
-let win_linux = false;                            // When working on win running linux 
+let win_linux = false;//true;                            // When working on win running linux 
 
 const try_on = true;                              // Deterimines if try/catch is on (true)   
 const turn_off_random_seed = false;               // Used in testing (false)
@@ -27,7 +27,7 @@ let make_one_chain = false;                       // Make into one chain (for di
 let make_multi_fig = true;                        // Used to make figures with multiple plots 
 let inf_leave_one_chain = false;                  // Cuts all but one chain (memory diagnostic)
 
-if(win_linux || true){ testing = true; debug = true; if(ver == "linux") load_map_fast = true;}
+if(win_linux || false){ testing = true; debug = true; if(ver == "linux") load_map_fast = true;}
 
 let make_file = false;                            // Determines if makes file or runs
 let thick_line = false;                           // Used for making figures
@@ -225,11 +225,13 @@ const si_key = 1;                                  // Font size for key
 const si_matrix_ele = 1;                           // FOnt size for matrix element
 const tick_si = 0.4;                               // Size of tick marks
 const yaxisgap = 0.5;                              // the extra size on the y-axis tick marks
+const table_line_height = 1.7;                     // The line height for tables
 const width_table_max = 10;                        // The maximum width for table elements
 const si_big = 1.4;                                // Used for displaying variable names
 const si_sub = 0.7;                                // Size of subscript
 const dy_spline_fac = 0.9;                         // Factor which multiplies line height for splines 
 const dy_spline_fac2 = 0.7;                        // Factor which multiplies line height for splines 
+const prior_dy = 2;                                // Separation on prior page
 const dy_table = 1.3;                              // The gap between lines of a table
 const dy_table_param = 1.8;                        // The gap between lines for parameter values
 const expand_dx = 1;                               // Determines the size of the expand textbox icon
@@ -608,7 +610,8 @@ const ALMOST_ONE = 0.9999999;                      // Denotes almost one
 
 const ELE_REDUCE_FAC = 1;                          // Factor reduction when too many elements
 const TABLE_ROW_MAX = 10000;                       // The maximum number of rows displayed on a table
-const TABLE_ELEMENT_MAX = 10000;                    // The maximum number of rows displayed on a table
+const TABLE_ELEMENT_MAX = 10000;                   // The maximum number of rows displayed on a table
+const TABLE_IMAGE_ROW_MAX = 40;                    // Truncates table image if too many rows
 const ELEMENT_MAX = 1000;                          // The maximum number of elements which can be displayed
 const X_ELEMENT_MAX = 1000;                        // The maximum number of elements in design matrix which can be displayed
 const A_ELEMENT_MAX = 1000;                        // The maximum number of elements which can be displayed for A matrix
@@ -693,3 +696,19 @@ const NORM_TE=0, LOGNORM_TE=1, WEIBULL_TE=2, GAMMA_TE=3, BETA_TE=4, NEGBINO_TE=5
 // Different quantities
 const SD_QU=0, CV_QU=1, MEAN_QU=2, NORM_MEAN_QU=3, SHAPE_QU=4, SCALE_QU=5, ALPHA_QU=6, BETA_QU=7, P_QU=8, BERNP_QU=9, RATE_QU=10, EXP_MEAN_QU=11, POIS_QU=12, TIME_QU=13;
 
+// Constants used for figures
+const W_fig = 210, H_fig = 297;
+const marx_fig = 15, mary_top_fig = 15, mary_bot_fig = 15;
+const innerW_fig = W_fig-2*marx_fig;
+const innerH_fig = H_fig-mary_top_fig-mary_bot_fig;
+const ratio_fig = 0.7;
+const main_h_fig = 10;
+const title_h_fig = 9;
+const text_h_fig = 8;
+const text_smallh_fig = 5;
+const page_ele_gasp = 5;
+const page_gap = 1;
+const page_gap_big = 3;
+const trimy_mar = 0.5;
+const ratio_max = 0.99*((innerH_fig-title_h_fig-page_gap)/innerW_fig);
+	

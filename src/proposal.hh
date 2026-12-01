@@ -20,9 +20,7 @@ class Proposal                             // Implements a proposal
 		
 		string print_info() const;
 		void MH(State &state);
-		double shape_probability(double shape, double shape_m_one_sum, double shape_sum, double num_trans) const;
-		double var_probability(double va, double logx_sum, double logx_sq_sum, double num_trans) const;
-		double wei_sca_probability(double va, double pow_sum, double shape, double num_trans) const;
+		double Li_iterative(ParamDirectSampleType type, double val, double q1, double q2,  double ratio, double num_trans, unsigned int pri, const vector <double> &precalc) const;
 		void direct_sample(State &state);
 		void param_det(State &state);
 		

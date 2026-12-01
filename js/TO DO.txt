@@ -4,14 +4,21 @@
 // working on linux 16/02/26
 // working on linux 02/03/26
 // working on windows 11/03/26
-
+	
 TO DO  
-- read grants paper
+
+
+
+- log scale does not persist
+
+- under simulation study check that time span for sim and inf is the same.. also only one simulation set
+- when simulating with no genetic data problem with parameter m
 - sort out jamies errors
 GE1.1 extend not working
-D2.4 get direct samplign working
-F1.5 not working
+F1.5 not working <<
+F1.9 not working
 
+- read grants paper
 
 - SIR model
 - SEIR model
@@ -53,6 +60,7 @@ GRANT
 Inference for estimating genetic and non-genetic effects underlying disease spread
 
 TO DO NEXT
+- scale reduction factor
 - Make determinisitic/MBP with initial conditions more efficient (by accounting for correlations)
 - Read paper from ben swallow
 - When doing tornado plots set permissions directly for executable

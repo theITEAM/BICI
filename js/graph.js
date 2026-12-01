@@ -76,6 +76,12 @@ class Graph
 		
 		if(op.def_xrange){ this.range.xmin = op.def_xrange.min; this.range.xmax = op.def_xrange.max;}
 		
+		if(op.def_yrange){ this.range.ymin = op.def_yrange.min; this.range.ymax = op.def_yrange.max;}
+		
+		if(op.log_x == "true") this.range.logx.check = true;
+		
+		if(op.log_y == "true") this.range.logy.check = true;
+		
 		this.initialise_axes();
 		this.range_default = copy(this.range);
 		
@@ -91,6 +97,12 @@ class Graph
 		this.colour_key = undefined;
 		
 		switch(plot_variety(this.type)){
+		case "Grid plot":	
+			this.set_axes();
+			this.set_colour_key(this.op.zmin,this.op.zmax);		
+			this.grid_colour_init();
+			break;
+			
 		case "Line plot": 
 			this.set_axes(); 
 			break;
@@ -227,7 +239,7 @@ class Graph
 			case "Table":
 				break;
 			
-			case "VertLine": case "VertLine2": case "VertDashLine": 
+			case "VertLine": case "VertLine2": case "VertDashLine": case "VertZigZagLine": 
 				{
 					let x = da.x;
 					if(x < xmin) xmin = x; if(x > xmax) xmax = x;
@@ -274,6 +286,25 @@ class Graph
 				}
 				break;
 				
+			case "GridEle":
+				{
+					let x = da.x; if(x < xmin) xmin = x; if(x > xmax) xmax = x;
+					let y = da.y; if(y < ymin) ymin = y; if(y > ymax) ymax = y;
+					x = da.x2; if(x < xmin) xmin = x; if(x > xmax) xmax = x;
+					y = da.y2; if(y < ymin) ymin = y; if(y > ymax) ymax = y;
+				}
+				break;
+			
+			case "GridNoRun":
+				{
+					let x = da.x; if(x < xmin) xmin = x; if(x > xmax) xmax = x;
+					let y = da.y; if(y < ymin) ymin = y; if(y > ymax) ymax = y;
+				}
+				break;
+		
+			case "GridBack":
+				break;
+				
 			default:
 				for(let i = 0; i < da.point.length; i++){
 					let po = da.point[i];		
@@ -286,6 +317,8 @@ class Graph
 			}
 		}
 		
+		this.range_min = {xmin:xmin, ymin:ymin, xmax:xmax, ymax:ymax};
+			
 		if(xmax < xmin+TINY) xmax = xmin;
 		
 		if(xmin == xmax){                              // Ensures thay xmin and xmax are not the same
@@ -297,7 +330,7 @@ class Graph
 		}
 		else{
 			if(this.variety != "Scatter"){
-				if(xmin > 0 && xmax > 0 && xmin < 0.8*xmax) xmin = 0; // Puts lower bound at zero
+				if(xmin > 0 && xmax > 0 && xmin < 0.8*xmax) xmin = 0; // Puts lower bound at zero 
 			}
 		}
 		
@@ -334,9 +367,8 @@ class Graph
 		switch(this.variety){
 		case "TransBias": ymin = -1; ymax = 1; break;
 		}
-	
 
-		this.range = {xmin:xmin, ymin:ymin, xmax:xmax, ymax:ymax};
+		this.range = {xmin:xmin, ymin:ymin, xmax:xmax, ymax:ymax, logx:{check:false}, logy:{check:false}};
 	}
 	
 	
@@ -345,12 +377,12 @@ class Graph
 	{
 		let ra = this.range;
 
-		this.tick.x = this.get_tick_marks(ra.xmin,ra.xmax,3);
+		this.tick.x = this.get_tick_marks(ra.xmin,ra.xmax,3,ra.logx.check);
 		
 		let wmax = 0;
 		if(this.op.yaxis == false) this.tick.y = [];
 		else{
-			this.tick.y = this.get_tick_marks(ra.ymin,ra.ymax,3);
+			this.tick.y = this.get_tick_marks(ra.ymin,ra.ymax,3,ra.logy.check);
 		
 			// Works out the width of the y-ticks 
 			let fo = get_font(si_graph_tick*lab_sc);
@@ -364,19 +396,57 @@ class Graph
 	
 	
 	/// Given a range and a minimum number of ticks works out how ticks should be distributed
-	get_tick_marks(min,max,nummin)
+	get_tick_marks(min,max,nummin,log)
 	{
-		let tv = this.tick.value;
-		let i = tv.length-1; while(i >= 0 && Math.floor((max-min)/tv[i]) < nummin) i--;
-		
-		let si = tv[i];
-
-		let val = Math.floor(min/si + ALMOST_ONE)*si;
-		
 		let tick = [];
-		while(val < max+TINY){
-			tick.push({value:val, te:this.rn(val)}); 
-			val += si;
+		if(log == true){
+			let lmin = Math.log10(min);
+			let lmax = Math.log10(max);
+			
+			for(let v = Math.floor(lmin); v <= Math.floor(lmax); v++){
+				let base = Math.pow(10,v);
+				{
+					let val = base;
+					//let te = "10^"+v;
+					let te = this.rn(val);
+					if(val >= min && val <= max){ tick.push({value:val, te:te});}
+				}
+				{
+					let val = 2*base;
+					//let te = "2×10^"+v;
+					let te = this.rn(val);
+					if(val >= min && val <= max){ tick.push({value:val, te:te});}
+				}
+				{
+					let val = 5*base;
+					//let te = "5×10^"+v;
+					let te = this.rn(val);
+					if(val >= min && val <= max){ tick.push({value:val, te:te});}
+				}
+			}
+			
+			for(let i = 0; i < tick.length; i++){
+				let ti = tick[i];
+				ti.frac = (Math.log(ti.value)-Math.log(min))/(Math.log(max)-Math.log(min));
+			}
+		}
+		else{
+			let tv = this.tick.value;
+			let i = tv.length-1; while(i >= 0 && Math.floor((max-min)/tv[i]) < nummin) i--;
+			
+			let si = tv[i];
+
+			let val = Math.floor(min/si + ALMOST_ONE)*si;
+			
+			while(val < max+TINY){
+				tick.push({value:val, te:this.rn(val)}); 
+				val += si;
+			}
+			
+			for(let i = 0; i < tick.length; i++){
+				let ti = tick[i];
+				ti.frac = (ti.value-min)/(max-min);
+			}
 		}
 	
 		return tick;
@@ -393,7 +463,7 @@ class Graph
 			let b = this.expand_bound(ra.xmin,ra.xmax,4);
 			ra.xmin = b.minb; ra.xmax = b.maxb;
 		}
-		if(ra.ymin != LARGE){
+		if(ra.ymin != LARGE && this.op.no_y_expand != true){
 			let b = this.expand_bound(ra.ymin,ra.ymax,4);
 			ra.ymin = b.minb; ra.ymax = b.maxb;
 		}
@@ -425,6 +495,9 @@ class Graph
 	{
 		let ra = this.range;
 		
+		this.tick.x = this.get_tick_marks(ra.xmin,ra.xmax,3,ra.logx.check);
+		
+		/*
 		let tv = this.tick.value;
 		let i = tv.length-1; while(i >= 0 && Math.floor((ra.xmax-ra.xmin)/tv[i]) < 4) i--;
 		
@@ -434,9 +507,10 @@ class Graph
 		
 		this.tick.x = [];
 		while(val < ra.xmax+TINY){
-			this.tick.x.push({value:val, te:this.rn(val)}); 
+			this.tick.x.push({value:val, te:this.rn(val), frac:val-set_ind_time(}); 
 			val += si;
 		}
+		*/
 	}
 	
 	
@@ -574,7 +648,7 @@ class Graph
 	}
 		
 		
-	/// Initiailises a compartmental vector plot
+	/// Initialises colour for a compartmental vector plot
 	comp_colour_init()
 	{	
 		if(this.data.length == 0) return;
@@ -619,7 +693,18 @@ class Graph
 		}
 	}
 	
-		
+	/// Initialised colour for a grid of points
+	grid_colour_init()
+	{	
+		for(let i = 0; i < this.data.length; i++){
+			let da = this.data[i];
+			if(da.type == "GridEle"){
+				da.col = this.get_matrix_col(da.value);
+			}
+		}
+	}
+
+	
 	/// Draws compartmental links
 	draw_complink(lay)
 	{
@@ -738,11 +823,13 @@ class Graph
 		
 		if(val > 0){
 			let f = val/this.mag;
-			return {r:Math.floor(ma*(1-f)), g:Math.floor(ma*(1-f)), b:ma};
+			if(this.op.red_grid == "true") return {b:Math.floor(ma*(1-f)), g:Math.floor(ma*(1-f)), r:ma};
+			else return {r:Math.floor(ma*(1-f)), g:Math.floor(ma*(1-f)), b:ma};
 		}
 		else{
 			let f = -val/this.mag;
-			return {r:ma, g:Math.floor(ma*(1-f)), b:ma*(1-f)};
+			if(this.op.red_grid == "true") return {b:ma, g:Math.floor(ma*(1-f)), r:ma*(1-f)};
+			else return {r:ma, g:Math.floor(ma*(1-f)), b:ma*(1-f)};
 		}
 	}
 	
@@ -1125,6 +1212,8 @@ class Graph
 			lay.add_button({x:0, y:0, dx:lay.dx, dy:lay.dy, ac:"GraphGrab", type:"Nothing"});
 			break;
 		}
+		
+		//lay.add_button({x:0, y:0, dx:lay.dx, dy:lay.dy, type:"Rect", val:BLUE});
 	}
 	
 	
@@ -1140,10 +1229,19 @@ class Graph
 		if(this.extra_flag) dx -= GRAPH_EXTRA;
 		
 		let ra = this.range;
+		if(ra.logx.check){
+			ra.logxmin = Math.log(ra.xmin);
+			ra.logxmax = Math.log(ra.xmax);
+		}
+		
+		if(ra.logy.check){
+			ra.logymin = Math.log(ra.ymin);
+			ra.logymax = Math.log(ra.ymax);
+		}
 	
 		for(let li = 0; li < this.data.length; li++){
 			let da = this.data[li];
-		
+
 			switch(da.type){
 			case "Line": case "BurninLine": this.draw_graph_line(x,y,dx,dy,ra,da); break;
 			case "PriorLine": this.draw_graph_line(x,y,dx,dy,ra,da); break;
@@ -1157,11 +1255,16 @@ class Graph
 			case "VertLine": this.draw_vert_line(x,y,dx,dy,ra,da); break;
 			case "VertLine2": this.draw_vert_line2(x,y,dx,dy,ra,da); break;
 			case "VertDashLine": this.draw_vert_dash_line(x,y,dx,dy,ra,da); break;
+			case "VertZigZagLine": this.draw_zig_zag_line(x,y,dx,dy,ra,da); break;
 			case "Points": this.draw_point(x,y,dx,dy,ra,da); break;
 			case "Point": this.draw_single_point(x,y,dx,dy,ra,da); break;
 			case "SimX": this.draw_vert(x,y,dx,dy,ra,da); break;
 			case "SimY": this.draw_hor(x,y,dx,dy,ra,da); break;
 			case "Individual": break;
+			case "GridEle": this.draw_grid_ele(x,y,dx,dy,ra,da); break;
+			case "GridBack": this.draw_grid_back(x,y,dx,dy,ra,da); break;
+			case "GridNoRun": this.draw_no_run(x,y,dx,dy,ra,da); break;
+			
 			default: error("Option not recongnised: "+da.type); break;
 			}
 		}
@@ -1171,7 +1274,7 @@ class Graph
 		let title = this.op.title;
 	
 		if(title != undefined){
-			center_text(title,x+dx/2,y+1,get_font(1,"bold"),BLACK,dx-1); 
+			center_text(title,x+dx/2,y+1,get_font(lab_sc,"bold"),BLACK,dx-1); 
 		}
 	}
 	
@@ -1478,6 +1581,53 @@ class Graph
 		}
 	}		
 	
+
+	/// Converts from a point to a location on the graph
+	conv_p(po,x,y,dx,dy,ra)
+	{
+		let xp;
+		if(ra.logx.check) xp = ro(x+dx*((Math.log(po.x)-ra.logxmin)/(ra.logxmax-ra.logxmin)));
+		else xp = ro(x+dx*((po.x-ra.xmin)/(ra.xmax-ra.xmin)));
+		
+		let yp;
+		if(ra.logy.check) yp = ro(y+dy-dy*((Math.log(po.y)-ra.logymin)/(ra.logymax-ra.logymin)));
+		else yp = ro(y+dy-dy*((po.y-ra.ymin)/(ra.ymax-ra.ymin)));
+		
+		return {xp:xp, yp:yp};
+	}
+	
+	
+	/// Converts from x position to a location on the graph
+	conv_x(px,x,y,dx,dy,ra)
+	{		
+		if(ra.logx.check) return ro(x+dx*((Math.log(px)-ra.logxmin)/(ra.logxmax-ra.logxmin)));
+		else return ro(x+dx*((px-ra.xmin)/(ra.xmax-ra.xmin)));
+	}
+	
+	
+	/// Converts from y positionto a location on the graph
+	conv_y(py,x,y,dx,dy,ra)
+	{		
+		if(ra.logy.check) return ro(y+dy-dy*((Math.log(py)-ra.logymin)/(ra.logymax-ra.logymin)));
+		else return ro(y+dy-dy*((py-ra.ymin)/(ra.ymax-ra.ymin)));
+	}
+	
+	
+	/// Converts from x position to a location on the graph (without rounding)
+	convsimp_x(px,x,y,dx,dy,ra)
+	{		
+		if(ra.logx.check) return x+dx*((Math.log(px)-ra.logxmin)/(ra.logxmax-ra.logxmin));
+		else return x+dx*((px-ra.xmin)/(ra.xmax-ra.xmin));
+	}
+	
+	
+	/// Converts from y position to a location on the graph (without rounding)
+	convsimp_y(py,x,y,dx,dy,ra)
+	{		
+		if(ra.logy.check) return y+dy-dy*((Math.log(py)-ra.logymin)/(ra.logymax-ra.logymin));
+		else return y+dy-dy*((py-ra.ymin)/(ra.ymax-ra.ymin));
+	}
+	
 	
 	/// Draws a graph line
 	draw_graph_line(x,y,dx,dy,ra,da) 
@@ -1488,11 +1638,10 @@ class Graph
 
 		for(let i = 0; i < da.point.length; i++){
 			let po = da.point[i];
-			let xp = ro(x+dx*((po.x-ra.xmin)/(ra.xmax-ra.xmin)));
-			let yp = ro(y+dy-dy*((po.y-ra.ymin)/(ra.ymax-ra.ymin)));
-
-			if(i == 0) cv.moveTo(xp,yp);
-			else cv.lineTo(xp,yp);
+			let cpo = this.conv_p(po,x,y,dx,dy,ra);
+			
+			if(i == 0) cv.moveTo(cpo.xp,cpo.yp);
+			else cv.lineTo(cpo.xp,cpo.yp);
 		}
 		
 		let w = 2;
@@ -1517,13 +1666,51 @@ class Graph
 		
 		for(let i = 0; i < da.point.length; i++){
 			let po = da.point[i];
-			let xp = ro(x+dx*((po.x-ra.xmin)/(ra.xmax-ra.xmin)));
-			let yp = ro(y+dy-dy*((po.y-ra.ymin)/(ra.ymax-ra.ymin)));
+			let cpo = this.conv_p(po,x,y,dx,dy,ra);
 			
 			cv.beginPath();
-			cv.arc(xp,yp,r,0,2*Math.PI);
+			cv.arc(cpo.xp,cpo.yp,r,0,2*Math.PI);
 			cv.fill();
 		}
+	}
+	
+	
+	/// Draw a grid element
+	draw_grid_ele(x,y,dx,dy,ra,da)
+	{
+		let x1 = this.conv_x(da.x,x,y,dx,dy,ra);
+		let y1 = this.conv_y(da.y,x,y,dx,dy,ra);
+		let x2 = this.conv_x(da.x2,x,y,dx,dy,ra);
+		let y2 = this.conv_y(da.y2,x,y,dx,dy,ra);
+		
+		cv.beginPath();
+		cv.rect(x1-0.5,y2-0.5,x2-x1+1,y1-y2+1);
+		cv.fillStyle = da.col;
+		cv.fill();
+	}
+	
+	
+	/// Draw a grid element
+	draw_no_run(x,y,dx,dy,ra,da)
+	{
+		let x1 = this.convsimp_x(da.x,x,y,dx,dy,ra);
+		let y1 = this.convsimp_y(da.y,x,y,dx,dy,ra);
+		draw_X(x1,y1,0.8,DGREY);
+	}
+	
+	
+	/// Draw a grid back colour
+	draw_grid_back(x,y,dx,dy,ra,da)
+	{
+		let x1 = this.conv_x(da.x,x,y,dx,dy,ra);
+		let y1 = this.conv_y(da.y,x,y,dx,dy,ra);
+		let x2 = this.conv_x(da.x2,x,y,dx,dy,ra);
+		let y2 = this.conv_y(da.y2,x,y,dx,dy,ra);
+		
+		cv.beginPath();
+		cv.rect(x1-0.5,y2-0.5,x2-x1+1,y1-y2+1);
+		cv.fillStyle = LLGREY;
+		cv.fill();
 	}
 	
 	
@@ -1535,11 +1722,13 @@ class Graph
 		cv.beginPath();
 		let r = ro(0.1);
 		
-		let xp = ro(x+dx*((da.x-ra.xmin)/(ra.xmax-ra.xmin)));
-		let yp = ro(y+dy-dy*((da.y-ra.ymin)/(ra.ymax-ra.ymin)));
+		let cpo = this.conv_p(da,x,y,dx,dy,ra);
+		
+		//let xp = ro(x+dx*((da.x-ra.xmin)/(ra.xmax-ra.xmin)));
+		//let yp = ro(y+dy-dy*((da.y-ra.ymin)/(ra.ymax-ra.ymin)));
 			
 		cv.beginPath();
-		cv.arc(xp,yp,r,0,2*Math.PI);
+		cv.arc(cpo.xp,cpo.yp,r,0,2*Math.PI);
 		cv.fill();
 	}
 	
@@ -1570,9 +1759,11 @@ class Graph
 		let vec=[];
 		for(let i = 0; i < da.point.length; i++){
 			let po = da.point[i];
-			let xp = ro(x+dx*((po.x-ra.xmin)/(ra.xmax-ra.xmin)));
-			let yp = ro(y+dy-dy*((po.y-ra.ymin)/(ra.ymax-ra.ymin)));
-			vec.push({ xp:xp, yp:yp});
+			let cpo = this.conv_p(po,x,y,dx,dy,ra);
+			
+			//let xp = ro(x+dx*((po.x-ra.xmin)/(ra.xmax-ra.xmin)));
+			//let yp = ro(y+dy-dy*((po.y-ra.ymin)/(ra.ymax-ra.ymin)));
+			vec.push({ xp:cpo.xp, yp:cpo.yp});
 		}
 		
 		// Draw background
@@ -1589,8 +1780,9 @@ class Graph
 		
 		// Plots lower CI 
 		if(da.CImin){
-			let xp_min = ro(x+dx*((da.CImin-ra.xmin)/(ra.xmax-ra.xmin)));
-				
+			//let xp_min = ro(x+dx*((da.CImin-ra.xmin)/(ra.xmax-ra.xmin)));
+			let xp_min = this.conv_x(da.CImin,x,y,dx,dy,ra); 
+	
 			cv.beginPath();
 			let xp_old, yp_old, flag = false;
 			for(let i = 0; i < vec.length; i++){
@@ -1609,7 +1801,8 @@ class Graph
 				else cv.lineTo(xp,yp);
 				
 				if(flag == true){
-					yp = ro(y+dy-dy*((0-ra.ymin)/(ra.ymax-ra.ymin)));
+					yp = this.conv_y(0,x,y,dx,dy,ra); 
+					//yp = ro(y+dy-dy*((0-ra.ymin)/(ra.ymax-ra.ymin)));
 					cv.lineTo(xp,yp);
 					break;
 				}
@@ -1623,7 +1816,8 @@ class Graph
 		
 		// Plots upper CI 
 		if(da.CImax){
-			let xp_max = ro(x+dx*((da.CImax-ra.xmin)/(ra.xmax-ra.xmin)));
+			//let xp_max = ro(x+dx*((da.CImax-ra.xmin)/(ra.xmax-ra.xmin)));
+			let xp_max = this.conv_x(da.CImax,x,y,dx,dy,ra);
 				
 			cv.beginPath();
 			let xp_old, yp_old, flag = false;
@@ -1643,7 +1837,8 @@ class Graph
 				else cv.lineTo(xp,yp);
 				
 				if(flag == true){
-					yp = ro(y+dy-dy*((0-ra.ymin)/(ra.ymax-ra.ymin)));
+					yp = this.conv_y(0,x,y,dx,dy,ra);
+					//yp = ro(y+dy-dy*((0-ra.ymin)/(ra.ymax-ra.ymin)));
 					cv.lineTo(xp,yp);
 					break;
 				}
@@ -1675,10 +1870,18 @@ class Graph
 	{
 		let bf = this.bf_store;
 		
+		/*
 		let xx = x+dx*((bf.val-ra.xmin)/(ra.xmax-ra.xmin));
 		let y_post = y+dy-dy*((bf.post_int-ra.ymin)/(ra.ymax-ra.ymin));
 		let y_prior = y+dy-dy*((bf.prior_int-ra.ymin)/(ra.ymax-ra.ymin));
 		let y_base = y+dy-dy*((0-ra.ymin)/(ra.ymax-ra.ymin));
+		*/
+		
+		let xx = this.convsimp_x(bf.val,x,y,dx,dy,ra);
+		let y_post = this.convsimp_y(bf.post_int,x,y,dx,dy,ra);
+		let y_prior = this.convsimp_y(bf.prior_int,x,y,dx,dy,ra);
+		let y_base = this.convsimp_y(0,x,y,dx,dy,ra);
+		
 		let r = 0.3;
 		let yy = y_post; if(y_prior < yy) yy = y_prior;
 		
@@ -1691,7 +1894,8 @@ class Graph
 	/// Draws a verticle line
 	draw_vert_line(x,y,dx,dy,ra,da)
 	{
-		let xx = x+dx*((da.x-ra.xmin)/(ra.xmax-ra.xmin));
+		//let xx = x+dx*((da.x-ra.xmin)/(ra.xmax-ra.xmin));
+		let xx = this.convsimp_x(da.x,x,y,dx,dy,ra);
 		let xp = ro(xx);
 		cv.beginPath();
 		
@@ -1712,10 +1916,12 @@ class Graph
 		vert_text(da.te,xx-0.3*lab_sc,y+wid+0.2*lab_sc,fo,da.col,10); 
 	}
 	
+	
 	/// Draws a verticle line with text the other side
 	draw_vert_line2(x,y,dx,dy,ra,da)
 	{
-		let xx = x+dx*((da.x-ra.xmin)/(ra.xmax-ra.xmin));
+		//let xx = x+dx*((da.x-ra.xmin)/(ra.xmax-ra.xmin));
+		let xx = this.convsimp_x(da.x,x,y,dx,dy,ra);
 		let xp = ro(xx);
 		cv.beginPath();
 		
@@ -1741,6 +1947,42 @@ class Graph
 	}
 	
 	
+	/// Draws a verticle dashed line
+	draw_zig_zag_line(x,y,dx,dy,ra,da)
+	{
+		let xx = this.convsimp_x(da.x,x,y,dx,dy,ra);
+		
+		let xp = ro(xx);
+		let yp = ro(y);
+		let yp2 = ro(y+dy);
+		let dyp = yp2-yp;
+		
+		let num = 100;
+		cv.beginPath();
+		cv.moveTo(xp,ro(y));
+		
+		let sc = dyp/num;
+		for(let i = 0; i <= num; i++){
+			let f = i/num;
+			let d;
+			switch(i%4){
+			case 0: d = 0; break;
+			case 1: d = sc; break;
+			case 2: d = 0; break;
+			case 3: d = -sc; break;
+			}
+			cv.lineTo(xp+d,yp+f*dyp);
+		}
+		
+		let w = da.thick; if(inter.printing) w *= print_line_factor;
+		w *= lab_sc;
+		
+		cv.lineWidth = w;
+		cv.strokeStyle = da.col;
+		cv.stroke();	
+	}
+	
+	
 	/// Shades a credible interval
 	draw_graph_CI(x,y,dx,dy,ra,da)
 	{
@@ -1748,8 +1990,8 @@ class Graph
 
 		for(let i = 0; i < da.point.length; i++){
 			let po = da.point[i];
-			let xp = ro(x+dx*((po.x-ra.xmin)/(ra.xmax-ra.xmin)));
-			let yp = ro(y+dy-dy*((po.CImax-ra.ymin)/(ra.ymax-ra.ymin)));
+			let xp = this.conv_x(po.x,x,y,dx,dy,ra);
+			let yp = this.conv_y(po.CImax,x,y,dx,dy,ra);
 
 			if(i == 0) cv.moveTo(xp,yp);
 			else cv.lineTo(xp,yp);
@@ -1757,8 +1999,10 @@ class Graph
 		
 		for(let i = da.point.length-1; i >= 0; i--){
 			let po = da.point[i];
-			let xp = ro(x+dx*((po.x-ra.xmin)/(ra.xmax-ra.xmin)));
-			let yp = ro(y+dy-dy*((po.CImin-ra.ymin)/(ra.ymax-ra.ymin)));
+			//let xp = ro(x+dx*((po.x-ra.xmin)/(ra.xmax-ra.xmin)));
+			//let yp = ro(y+dy-dy*((po.CImin-ra.ymin)/(ra.ymax-ra.ymin)));
+			let xp = this.conv_x(po.x,x,y,dx,dy,ra);
+			let yp = this.conv_y(po.CImin,x,y,dx,dy,ra);
 			cv.lineTo(xp,yp);
 		}
 		
@@ -1772,11 +2016,11 @@ class Graph
 	/// Draws a bar on a histogram
 	draw_bar(x,y,dx,dy,ra,da)
 	{
-		let x1 = x+dx*((da.x-da.thick/2-ra.xmin)/(ra.xmax-ra.xmin));
-		let x2 = x+dx*((da.x+da.thick/2-ra.xmin)/(ra.xmax-ra.xmin));
-		
-		let y1 = y+dy-dy*((da.y-ra.ymin)/(ra.ymax-ra.ymin));
-		let y2 = y+dy-dy*((0-ra.ymin)/(ra.ymax-ra.ymin));
+		let x1 = this.convsimp_x(da.x-da.thick/2,x,y,dx,dy,ra);
+		let x2 = this.convsimp_x(da.x+da.thick/2,x,y,dx,dy,ra);
+
+		let y1 = this.convsimp_y(da.y,x,y,dx,dy,ra);
+		let y2 = this.convsimp_y(0,x,y,dx,dy,ra);
 
 		if(y1 < y2){ let yt = y1; y1 = y2; y2 = yt;}
 
@@ -1790,12 +2034,12 @@ class Graph
 		let fr = this.animation.playframe;
 		let po = da.point[fr];
 	
-		let x1 = x+dx*((i+(1-bar_thick)/2-ra.xmin)/(ra.xmax-ra.xmin));
-		let x2 = x+dx*((i+1-(1-bar_thick)/2-ra.xmin)/(ra.xmax-ra.xmin));
-		
-		let y1 = y+dy-dy*((po.y-ra.ymin)/(ra.ymax-ra.ymin));
-		let y2 = y+dy-dy*((0-ra.ymin)/(ra.ymax-ra.ymin));
-			
+		let x1 = this.convsimp_x(i+(1-bar_thick)/2,x,y,dx,dy,ra);
+		let x2 = this.convsimp_x(i+1-(1-bar_thick)/2,x,y,dx,dy,ra);
+
+		let y1 = this.convsimp_y(po.y,x,y,dx,dy,ra);
+		let y2 = this.convsimp_y(0,x,y,dx,dy,ra);
+
 		let col = po.col;
 		fill_rectangle(x1,y1,x2-x1,y2-y1,col);
 		draw_rectangle(x1,y1,x2-x1,y2-y1,dark_colour(col),NORMLINE);
@@ -1811,11 +2055,12 @@ class Graph
 	draw_errorbar(x,y,dx,dy,ra,da)
 	{
 		let d = 0.3;
-		let xp = x+dx*((da.x-ra.xmin)/(ra.xmax-ra.xmin));
-		let yp = y+dy-dy*((da.y-ra.ymin)/(ra.ymax-ra.ymin));
-		let ymin = y+dy-dy*((da.ymin-ra.ymin)/(ra.ymax-ra.ymin));
-		let ymax = y+dy-dy*((da.ymax-ra.ymin)/(ra.ymax-ra.ymin));
-
+		
+		let xp = this.convsimp_x(da.x,x,y,dx,dy,ra);
+		let yp = this.convsimp_y(da.y,x,y,dx,dy,ra);
+		let ymin = this.convsimp_y(da.ymin,x,y,dx,dy,ra);
+		let ymax = this.convsimp_y(da.ymax,x,y,dx,dy,ra);
+		
 		let thick = MEDIUMLINE;
 		draw_line(xp,ymin,xp,ymax,da.col,thick);
 		draw_line(xp-d,ymin,xp+d,ymin,da.col,thick);
@@ -1828,10 +2073,11 @@ class Graph
 	draw_hor_errorbar(x,y,dx,dy,ra,da)
 	{
 		let d = 0.3;
-		let yp = y+dy-dy*((da.y-ra.ymin)/(ra.ymax-ra.ymin));
-		let xp = x+dx*((da.x-ra.xmin)/(ra.xmax-ra.xmin));
-		let xmin = x+dx*((da.xmin-ra.xmin)/(ra.xmax-ra.xmin));
-		let xmax = x+dx*((da.xmax-ra.xmin)/(ra.xmax-ra.xmin));
+		
+		let yp = this.convsimp_y(da.y,x,y,dx,dy,ra);
+		let xp = this.convsimp_x(da.x,x,y,dx,dy,ra);
+		let xmin = this.convsimp_x(da.xmin,x,y,dx,dy,ra);
+		let xmax = this.convsimp_x(da.xmax,x,y,dx,dy,ra);
 
 		let thick = MEDIUMLINE;
 		draw_line(xmin,yp,xmax,yp,da.col,thick);
@@ -1845,8 +2091,9 @@ class Graph
 	draw_data_cross(x,y,dx,dy,ra,da)
 	{
 		let d = 0.3;
-		let xp = x+dx*((da.x-ra.xmin)/(ra.xmax-ra.xmin));
-		let yp = y+dy-dy*((da.y-ra.ymin)/(ra.ymax-ra.ymin));
+		
+		let xp = this.convsimp_x(da.x,x,y,dx,dy,ra)
+		let yp = this.convsimp_y(da.y,x,y,dx,dy,ra)
 		
 		let thick = NORMLINE;
 		draw_line(xp-d,yp-d,xp+d,yp+d,da.col,thick);
@@ -1861,7 +2108,7 @@ class Graph
 		
 		let ti = this.tick.x;
 		for(let i = 0; i < ti.length; i++){
-			let xx = x + dx*(ti[i].value-ra.xmin)/(ra.xmax-ra.xmin);
+			let xx = x + dx*ti[i].frac;
 			
 			draw_line(xx,y,xx,y+dy,BLACK,get_line_thick());
 		}
@@ -1903,7 +2150,8 @@ class Graph
 			let fo = get_font(si_graph_tick*lab_sc);
 			let ti = this.tick.x;
 			for(let i = 0; i < ti.length; i++){
-				let xx = x+mar.left + (dx-mar.left-mar.right)*(ti[i].value-ra.xmin)/(ra.xmax-ra.xmin);
+				let xx = x+mar.left + (dx-mar.left-mar.right)*ti[i].frac;
+				
 				let sh = 0.6*lab_sc;
 				center_text(ti[i].te,xx,y+sh,fo,col);  
 			}
@@ -1918,7 +2166,7 @@ class Graph
 		
 		let ti = this.tick.y;
 		for(let i = 0; i < ti.length; i++){
-			let yy = y + dy - dy*(ti[i].value-ra.ymin)/(ra.ymax-ra.ymin);
+			let yy = y + dy - dy*ti[i].frac;
 			
 			draw_line(x,yy,x+dx,yy,BLACK,get_line_thick());
 		}
@@ -1953,7 +2201,7 @@ class Graph
 			let fo = get_font(si_graph_tick*lab_sc);
 			let ti = this.tick.y;
 			for(let i = 0; i < ti.length; i++){
-				let yy = y + dy - 0.2 - (dy-yaxisgap-mar.top)*(ti[i].value-ra.ymin)/(ra.ymax-ra.ymin);
+				let yy = y + dy - 0.2 - (dy-yaxisgap-mar.top)*ti[i].frac;
 			
 				right_text(ti[i].te,x+dx,yy,fo,col); 
 			}
@@ -2033,9 +2281,12 @@ class Graph
 			xl += 1*lab_sc;
 		}
 		else{
-			let xl = mar.left-0.2*lab_sc-this.tick.wmax;
+			let xl = mar.left-0.2*lab_sc;
+			
+			xl -= this.tick.wmax;
 			xl -= tick_si*lab_sc;
 			lay.add_button({x:mar.left-tick_si*lab_sc, y:mar.top, dx:tick_si*lab_sc, dy:lay.dy-mar.top-mar.bottom, type:"y-tick"});
+			
 			lay.add_button({x:xl, y:0, dx:this.tick.wmax, dy:lay.dy-mar.bottom+yaxisgap*lab_sc, mar:mar, y_si:si_histo_label*lab_sc, type:"y-tick-label", ac:"Y Tick"});
 			xl -= (si_graph_label+0.4)*lab_sc;
 		}
@@ -2639,7 +2890,7 @@ class Graph
 		if(this.op.diag_not_pos){ warn = "Expected not shown due to lack of memory";}
 	
 		switch(vari){
-		case "Line plot":
+		case "Line plot": case "Grid plot":
 			{
 				let mar = copy(graph_mar); 
 				this.scale_mar(mar);
@@ -2895,7 +3146,7 @@ class Graph
 		center_message_box(x,y,w,h,te,lay);
 	}
 	
-	
+			
 	/// Exports an image of the graph
 	export_image(sc,filename)
 	{
@@ -2928,9 +3179,10 @@ class Graph
 				if(fl == true) right_bot_menu = lay;
 				else name = ""; 
 			}
-					
+			
 			switch(name){
-			case "GraphContent": case "Axes": case "TimeAxis": case "RightBotMenu": case "TableContent":
+			case "GraphContent": case "ParamPriorContent": case "ParamMultContent":
+			case "Axes": case "TimeAxis": case "RightBotMenu": case "TableContent":
 			case "AnnotationMap": case "Annotation": case "PointLabel": 
 			case "Compartment": case "Transition":	
 			case "GraphAnnotations": case "GraphCompartments":
@@ -2966,7 +3218,10 @@ class Graph
 			}			
 		}
 		
-		if(list.length == 0){ error("Could not find a source"); return;}
+		if(list.length == 0){
+			print_layer();
+			error("Could not find a source"); return;
+		}
 		
 		let mar = 1;
 		
@@ -2998,14 +3253,28 @@ class Graph
 		let fix_ratio = false;
 		if(filename == "MAKEFIG") fix_ratio = true;
 		
-		let outcant = this.trim_image(outcv,outcan,fix_ratio);
+		let outcant;
 		
+		if(filename == "MAKETABLE"){
+			outcant = this.trim_imagey(outcv,outcan);
+			
+			let cv = outcant.getContext('2d');
+			let mar = 2;
+			cv.lineWidth = THICKLINE;
+			cv.rect(mar,mar,outcant.width-2*mar,outcant.height-2*mar);
+			cv.strokeStyle = BLACK;
+			cv.stroke();
+		}
+		else{
+			outcant = this.trim_image(outcv,outcan,fix_ratio);
+		}
+
 		inter.export_image = false;
 		
 		inter.printing = false;
 		generate_screen();
 		
-		if(make_multi_fig && filename == "MAKEFIG"){
+		if(make_multi_fig && (filename == "MAKEFIG" || filename == "MAKETABLE")){
 			return outcant;
 		}
 		
@@ -3116,6 +3385,79 @@ class Graph
 		let outcvt = outcant.getContext('2d');
 	
 		outcvt.drawImage(outcan,xmin,ymin,wt,ht,0,0,wt,ht);
+	
+		return outcant;
+	}
+	
+	/// Trims an image in the y direction
+	trim_imagey(outcv,outcan)
+	{
+		let w = outcan.width;
+		let h = outcan.height;
+
+		let data = outcv.getImageData(0,0,w,h).data;
+		
+		let ymin=0, ymax=h;
+		
+		{			
+			let j = 0;
+			while(j < h){
+				let fl = false;
+				for(let i = 0; i < w; i++){
+					var p = 4*(j*w+i);
+					if(!(data[p] == 255 && data[p+1] == 255 && data[p+2] == 255 )){ fl = true; break;}
+				}					
+				if(fl == true){ ymin = j; break;}
+				j++;
+			}
+		}
+		
+		{			
+			let j = h-1;
+			while(j >= 0){
+				let fl = false;
+				for(let i = 0; i < w; i++){
+					var p = 4*(j*w+i);
+					if(!(data[p] == 255 && data[p+1] == 255 && data[p+2] == 255 )){ fl = true; break;}
+				}					
+				if(fl == true){ ymax = j; break;}
+				j--;
+			}
+		}
+		
+		let mar = trimy_mar*inter.sca;//Math.floor(0.02*w);
+		
+		//if(fix_ratio) mar = Math.floor(0.08*w);
+				
+		ymin -= mar; if(ymin < 0) ymin = 0;
+		ymax += mar; if(ymax > h) ymax = h;
+		
+		/*
+		let r_target = 1.3;
+		let r = (xmax-xmin)/(ymax-ymin);
+		
+		if(r > r_target){
+			let hnew = (xmax-xmin)/r_target;
+			let d = hnew-(ymax-ymin);
+			ymin -= d/2; if(ymin < 0) ymin = 0;
+			ymax += d/2; if(ymax > h) ymax = h;
+		}
+		else{
+			let wnew = (ymax-ymin)*r_target;
+			let d = wnew-(xmax-xmin);
+			xmin -= d/2; if(xmin < 0) xmin = 0;
+			xmax += d/2; if(xmax > w) xmax = w;
+		}
+		*/
+		
+		let ht = ymax-ymin;
+	
+		let outcant = document.createElement('canvas');
+		outcant.width = w;
+		outcant.height = ht;
+		let outcvt = outcant.getContext('2d');
+	
+		outcvt.drawImage(outcan,0,ymin,w,ht,0,0,w,ht);
 	
 		return outcant;
 	}
@@ -3385,6 +3727,11 @@ class Graph
 			dg[i].name = te;
 		}
 	}
+	
+	reset()
+	{
+		this.init = undefined;
+	}
 }
 
 
@@ -3392,7 +3739,7 @@ class Graph
 function reset_graph()
 {
 	clear_graph_anim();
-	inter.graph.init = undefined;
+	inter.graph.reset();
 	generate_screen();
 }
 

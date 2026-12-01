@@ -93,8 +93,7 @@ void ABC_SMC::run()
 					state.simulate(param_prop,initc_val);       // Simulates a new state
 																									  	// Calculates the weight for the sample
 					auto w = calculate_particle_weight(param_prop,particle_store,prop); 
-
-					if(state.like.obs > obs_cutoff){            // Checks if error function less than cutoff		
+					if(state.like.obs >= obs_cutoff){            // Checks if error function less than cutoff		
 						output.param_sample(g,GEN_PLOT,state);
 						auto part = state.generate_particle(UNSET,0,last);
 						part.w = w;

@@ -218,7 +218,7 @@ class Species   	                         // Stores details of a species
 		vector < vector <double> > calc_nm_rate(bool calc_bp, const vector <double> &precalc, const vector < vector <double> > &popcomb_t, const vector <Equation> &eqn, vector < vector <double> > &bp_store) const;
 		void set_ob_trans_ev(const vector <Equation> &eqn);
 		vector <string> set_trans_filt(unsigned int cl, string te, BoundType bound, string &emsg) const;
-		unsigned int find_individual(string name, bool create=true);
+		unsigned int find_individual(string name, IndSourceType source_type);
 
  	private:
 		void set_ind_tmin_tmax();
@@ -251,6 +251,7 @@ class Species   	                         // Stores details of a species
 		vector <EquationInfo> create_eqn_vector(const vector <string> &vec, EqnType type, const DataSource &so);
 		unsigned int find_cl(string name) const; 
 		unsigned int find_tr(unsigned int cl, string name) const;
+		void check_add_ind_warning() const;
 		
 	public:
 	const vector <double> &timepoint;

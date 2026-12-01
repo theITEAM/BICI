@@ -758,6 +758,26 @@ void test_distribution()
 void generate_data()
 {	
 	{
+		ofstream fout("twospecies_ind.csv");
+		fout << "ID,t,DS" << endl;
+		for(auto i = 0u; i < 100; i++){
+			fout << "indA_" << i << ",0,S^A" << endl;
+		}
+		
+		for(auto i = 0u; i < 100; i++){
+			fout << "indB_" << i << ",0,S^B" << endl;
+		}
+	}
+	
+	{
+		ofstream fout("twospecies_force.csv");
+		fout << "ID,t" << endl;
+		fout << "indA_0,50" << endl;
+	}
+	
+	return;
+	
+	{
 		auto d = 100;
 		ofstream fout("farms.csv");
 		fout << "ID,x,y,col" << endl;

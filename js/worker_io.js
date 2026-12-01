@@ -875,7 +875,7 @@ function read_state_sample(te,chain,result,warning,ind_key)
 			let warn = warning+": Line "+(i+1)+"   "+li;
 	
 			if(li.substr(0,1) == "<"){
-				if(li.substr(li.length-1,1) != ">") alert_sample(warn,100);
+				if(li.substr(li.length-1,1) != ">") alert_sample(warn,1000);
 				li = li.substr(1,li.length-2);
 			
 				//let spl = li.split(" ");
@@ -1005,7 +1005,7 @@ function read_state_sample(te,chain,result,warning,ind_key)
 					{
 						let spl = comma_split(lines[i]);
 						let spl2 = spl[0].split("|");
-						if(spl2.length != 4) alert_sample(warn,129); 
+						if(spl2.length != 4) alert_sample(warn,1030); 
 						let fr = spl2[2];
 						if(fr == "ENT") fr = INFN_ENT;
 						else{
@@ -1352,6 +1352,21 @@ function read_state_sample(te,chain,result,warning,ind_key)
 }
 
 
+/// Removes any spaces or \r at end of line
+function remove_end(li)
+{
+	if(li.length == 0) return li;
+	let i = li.length-1;
+	while(i >= 0){
+		let ch = li.substr(i,1);
+		if(ch != "\r" && ch != " ") break;
+		i--;
+	}
+	
+	return li.substr(0,i+1);
+}
+
+
 /// Reads in  information about transition diagnostics
 function read_trans_diag(ch,file,result,linep)
 {
@@ -1361,7 +1376,7 @@ function read_trans_diag(ch,file,result,linep)
 	if(file.name == "inline") warning = "Problem loading transition diagnostics";
 	
 	let te = decode(file);
-	
+
 	let line = te.split("\n");
 
 	let T = result.timepoint.length-1;
@@ -1389,12 +1404,16 @@ function read_trans_diag(ch,file,result,linep)
 		add_proc_time(fpt);
 		
 		let li = line[i];
-		
+	
+		li = remove_end(li); // Removes any spaces or \r
+
 		if(li != ""){
 			let warn = warning+": Line "+(i+1)+"   "+li;
 	
 			if(li.substr(0,1) == "<"){
-				if(li.substr(li.length-1,1) != ">") alert_sample(warn,100);
+				if(li.substr(li.length-1,1) != ">"){
+					alert_sample(warn,1001);
+				}
 				li = li.substr(1,li.length-2);
 			
 				let spl = li.split(" ");
@@ -1411,13 +1430,13 @@ function read_trans_diag(ch,file,result,linep)
 					break;
 				
 				default :
-					alert_sample(warn,100);
+					alert_sample(warn,1002);
 					break;
 				}
 			}
 			else{
 				let spl = li.split(":");
-				if(spl.length != 2) alert_sample(warn,129);
+				if(spl.length != 2) alert_sample(warn,1029);
 					
 				let name = spl[0].replace(/->/g,"→");
 				if(!name.includes("_erlang")){

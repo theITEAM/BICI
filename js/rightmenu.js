@@ -29,7 +29,7 @@ function right_menu_buts(lay)
 		y += 0.9;
 		
 		let pos=[];
-		for(let c = 1; c <= 4; c++){
+		for(let c = 1; c <= 5; c++){
 			pos.push({te:String(c)});
 		}
 		
@@ -64,7 +64,7 @@ function right_menu_buts(lay)
 	switch(type){		
 	case "Populations":
 		{
-			if(rpf.pos_view.length > 1){
+			if(rpf.pos_view.length > 1){	
 				y = add_filter("View",y,rpf.sel_view,rpf.pos_view,lay);
 				
 				if(rpf.sel_view.te == "Slice"){

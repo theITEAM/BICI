@@ -32,8 +32,6 @@ importScripts("create_sire.js");
 importScripts("proj4.js");
 importScripts("projections.js");
 
-//			<script src="js/proj4.js"></script>	
-			
 let xi_sq =	calc_xi_sq();
 
 let model;                                        // Stores the model
@@ -142,7 +140,9 @@ function process(e)
 	}
 	
 	let itype = input.type;
+	
 	//prr(itype+" type");
+	
 	switch(itype){
 	case "Delete derive":
 		{

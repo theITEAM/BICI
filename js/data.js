@@ -391,7 +391,7 @@ function add_init_cont_buts(lay,siminf)
 }
 
 
-/// Generate the page givng the table of data sources
+/// Generate the page giving the table of data sources
 function add_data_buts(lay,siminf)
 {
 	let cx = corner.x;
@@ -473,6 +473,14 @@ function add_data_buts(lay,siminf)
 
 			let desc_ob = {te:so.desc};
 			table.content.push([{te:"Source Name",name:so.name,ac:"EditSourceName",so:so},{te:so.type},desc_ob,{te:so.num},view_ob,edit_ob,{te:"Delete",ac:"DeleteSource",error:so.error,siminf:siminf,p:p,i:i}]);
+		}
+		
+		if(inter.get_image){
+			table.heading.pop(); table.heading.pop(); table.heading.pop();
+			for(let r = 0; r < table.content.length; r++){
+				let row = table.content[r];
+				row.pop(); row.pop(); row.pop();
+			}
 		}
 	} 
 	

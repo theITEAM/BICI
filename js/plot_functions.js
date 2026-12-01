@@ -691,14 +691,15 @@ function draw_minus(x,y,r,col)
 
 
 /// Draws a cross
-function draw_X(x,y,si)
+function draw_X(x,y,si,col)
 {
 	x = nearest_pixel(x); y = nearest_pixel(y);
 
-	draw_line(x-si/2,y-si/2,x+si/2,y+si/2,BLACK,MTHICKLINE); 		
-	draw_line(x+si/2,y-si/2,x-si/2,y+si/2,BLACK,MTHICKLINE); 
-	draw_line(x-si/2,y-si/2,x+si/2,y+si/2,RED,THICKLINE); 		
-	draw_line(x+si/2,y-si/2,x-si/2,y+si/2,RED,THICKLINE); 
+	if(col == undefined) col = RED;
+	//draw_line(x-si/2,y-si/2,x+si/2,y+si/2,BLACK,MTHICKLINE); 		
+	//draw_line(x+si/2,y-si/2,x-si/2,y+si/2,BLACK,MTHICKLINE); 
+	draw_line(x-si/2,y-si/2,x+si/2,y+si/2,col,THICKLINE); 		
+	draw_line(x+si/2,y-si/2,x-si/2,y+si/2,col,THICKLINE); 
 }
 
 
@@ -1428,14 +1429,16 @@ function text_convert_annotation(te,si,lh,dx,align,col)
 			let te = wor.te;
 			
 			if(te == "\r"){
-				let te3 = link[link_num].te;
-				let w = text_width(te3,fo);
-				if(x+w >= dx){ li_width[li] = x; li++; x = 0; y += lh;}
-			
-				let lin = link[link_num];
-				lin.x = x; lin.y = y; lin.w = w+0.1; lin.font = fo; lin.si = si;
-				x += w;		
-				link_num++;	
+				if(link_num < link.length){
+					let te3 = link[link_num].te;
+					let w = text_width(te3,fo);
+					if(x+w >= dx){ li_width[li] = x; li++; x = 0; y += lh;}
+				
+					let lin = link[link_num];
+					lin.x = x; lin.y = y; lin.w = w+0.1; lin.font = fo; lin.si = si;
+					x += w;		
+					link_num++;	
+				}
 			}
 			else{
 				if(wor.eq_flag == true){

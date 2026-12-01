@@ -157,6 +157,20 @@ void end_code()
 }
 
 
+/// Prints a table to the console
+void print_table(const Table &tab)
+{
+	for(auto i = 0u; i < tab.ncol; i++) cout << tab.heading[i] << "\t"; 
+	cout << endl;
+	auto row_max = tab.nrow; 
+	//if(row_max > 5) row_max = 5;
+	for(auto r = 0u; r < row_max; r++){
+		for(auto i = 0u; i < tab.ncol; i++) cout << tab.ele[r][i] << "\t";
+		cout << endl;
+	}
+}
+
+
 /// Displays an error message
 void display_error(string msg, bool internal)
 {
@@ -223,6 +237,21 @@ string trim(string te)
 
 	if(te.length() > 0){
 		i = te.length()-1; while(i > 0 && te.substr(i,1) == " ") i--;
+		if(i < te.length()-1) te = te.substr(0,i+1);
+	}
+	
+	return te;
+}	
+
+
+/// Trims white space from a string
+string trim_with_tab(string te)
+{
+	auto i = 0u; while(i < te.length() && (te.substr(i,1) == " " || te.substr(i,1) == "\t")) i++;
+	if(i > 0) te = te.substr(i);
+
+	if(te.length() > 0){
+		i = te.length()-1; while(i > 0 && (te.substr(i,1) == " " || te.substr(i,1) == "\t")) i--;
 		if(i < te.length()-1) te = te.substr(0,i+1);
 	}
 	
@@ -711,7 +740,7 @@ double lognormal_probability(double x, double mean, double cv)
 	auto mu = log(mean)-var/2;
 	
 	auto logx = log(x);
-	return  -0.5*log(2*MM_PI*var*x*x) - (logx-mu)*(logx-mu)/(2*var);
+	return -0.5*log(2*MM_PI*var*x*x) - (logx-mu)*(logx-mu)/(2*var);
 }
 
 
@@ -741,6 +770,43 @@ double lognormal_upper_probability_no_log(double xmin, double mean, double cv)
 	if(std::isnan(val) || val < TINY) return TINY;
 	return val;
 }
+
+
+/// Draws a log-normally distributed number with mean mu and standard deviation sd
+/// Uses a normal approximation if cv small
+double lognormal_normal_sample(double mean, double cv, string &warn) 
+{
+	if(cv < CV_MIN){
+		return normal_sample(mean,cv*mean,warn); 
+	}
+	
+	if(check_thresh(LOGNORM_TE,CV_QU,cv,warn)) return UNSET;
+	if(check_thresh(LOGNORM_TE,MEAN_QU,mean,warn)) return UNSET;
+
+	auto var = log(1+cv*cv);                // Works out variables on log scale
+	auto mu = log(mean)-var/2;
+	
+	normal_distribution<double> distribution(mu, sqrt(var));
+	auto val = exp(distribution(generator));
+	if(val < TINY) return TINY;
+	return val;
+}
+
+
+/// Probability of log-normally distribution (with normal approximation)
+double lognormal_normal_probability(double x, double mean, double cv) 
+{
+	if(cv < CV_MIN) return normal_probability(x,mean,cv*mean); 
+	
+	if(mean < MEAN_MIN || cv < CV_MIN || cv > CV_MAX || x < TINY) return LI_WRONG;
+	
+	auto var = log(1+cv*cv);                // Works out variables on log scale
+	auto mu = log(mean)-var/2;
+	
+	auto logx = log(x);
+	return -0.5*log(2*MM_PI*var*x*x) - (logx-mu)*(logx-mu)/(2*var);
+}
+
 
 
 /// Draws a Weibull distributed number with shape and scale parameters
@@ -856,11 +922,57 @@ double gamma_upper_probability_no_log(double xmin, double mean, double cv)
 }
 
 
+/// Draws a sample from the gamma distribution x^(a-1)*exp(-b*x) if shape too large falls back on a normal approaximation
+double gamma_normal_sample(double mean, double cv, string &warn)
+{
+	if(cv < CV_MIN){ // When cv very small then does normal approximation
+		return normal_sample(mean,cv*mean,warn); 
+	}
+	
+	if(check_thresh(GAMMA_TE,CV_QU,cv,warn)) return UNSET;
+	if(check_thresh(GAMMA_TE,MEAN_QU,mean,warn)) return UNSET;
+
+	gamma_distribution<double> distribution(1.0/(cv*cv),mean*cv*cv);
+	auto val = distribution(generator);
+	
+	if(val < TINY) return TINY;
+	return val;
+}
+
+
+/// The log of the probability from the gamma distribution
+double gamma_normal_probability(double x, double mean, double cv)
+{
+	if(cv < CV_MIN) return normal_probability(x,mean,cv*mean); 
+		
+	if(x < MEAN_MIN || mean < MEAN_MIN || cv < CV_MIN || cv > CV_MAX){
+		return LI_WRONG;
+	}
+	
+	auto shape = 1.0/(cv*cv);
+	auto b = shape/mean;
+	return (shape-1)*log(x) - b*x + shape*log(b) - lgamma(shape);
+}
+
+
 /// Draws a sample from the inverse gamma distribution (1/x)^(a+1)*exp(-b/x)
 double inv_gamma_sample(double alpha, double beta)
 {
-	gamma_distribution<double> distribution(alpha,1.0/beta);
-	auto val = 1.0/distribution(generator);
+	auto mean = beta/(alpha-1);
+	auto var = beta*beta/((alpha-1)*(alpha-1)*(alpha-2));
+	auto sd = sqrt(var);
+	
+	double val;
+
+	if(sd/mean < CV_MIN){ // When cv very small then does normal approximation
+		normal_distribution<double> distribution(mean,sd);
+		val = distribution(generator);
+		return val;
+	}
+	else{
+		gamma_distribution<double> distribution(alpha,1.0/beta);
+		val = 1.0/distribution(generator);
+	}
 	
 	if(val < TINY) return TINY;
 	return val;
@@ -870,6 +982,12 @@ double inv_gamma_sample(double alpha, double beta)
 /// The log of the probability from the inverse gamma distribution
 double inv_gamma_probability(double x, double alpha, double beta)
 {
+	auto mean = beta/(alpha-1);
+	auto var = beta*beta/((alpha-1)*(alpha-1)*(alpha-2));
+	auto sd = sqrt(var);
+	
+	if(sd/mean < CV_MIN) return -0.5*log(2*MM_PI*var) - (x-mean)*(x-mean)/(2*var);
+	
 	return alpha*log(beta) + (alpha+1)*log(1/x) - beta/x - lgamma(alpha);
 }
 
@@ -3589,6 +3707,48 @@ string add_escape_char(string te)
 }
 
 
+/// Removes text escape characters
+void remove_escape_char(string &te) 
+{ 
+	string str = "〈";
+	vector <string> str_list;
+ 
+	str_list.push_back("〈");
+	str_list.push_back("〉");
+	str_list.push_back("\\");
+	
+	auto fl = false;
+	for(auto i = 0u; i < te.length(); i++){
+		for(const auto &str : str_list){
+			if(te.substr(i,str.length()) == str) fl = true;
+		}
+		if(fl) break;
+	}
+	if(fl == false) return;
+	
+	te = replace(te,"〈","<");
+	te = replace(te,"〉",">");
+	
+	auto i = 0u;
+	while(i < te.length()){
+		string sq = "′";
+		if(te.substr(i,sq.length()) == sq){   // Converts prime to single quote
+			te = te.substr(0,i)+"'"+te.substr(i+sq.length());
+		}
+			
+		if(te.substr(i,1) == "\\"){
+			auto j = 0u; 
+			while(j < escape_char.size() && te.substr(i,escape_char[j][0].length()) != escape_char[j][0]) j++;
+			if(j < escape_char.size()){
+				te = te.substr(0,i)+escape_char[j][1]+te.substr(i+escape_char[j][0].length());
+			}
+			else i++;
+		}
+		else i++;
+	}
+}
+
+
 /// Replaces right arrow
 string replace_arrow(string te)
 {
@@ -3759,6 +3919,24 @@ string find_root(string file)
 	while(i >= 0 && file.substr(i,1) != "\\" && file.substr(i,1) != "/") i--;
 
 	return file.substr(0,i+1);
+}
+
+
+/// Finds the file name (with path and type stripped)
+string find_filename(string file)
+{
+	auto root = find_root(file);
+	
+	file = file.substr(root.length());
+	
+	if(file.length() == 0) return file;
+	
+	auto i = file.length()-1;
+	while(i > 0 && file.substr(i,1) != ".") i--;
+	
+	if(i > 1) file = file.substr(0,i);
+	
+	return file;
 }
 
 

@@ -5696,7 +5696,6 @@ ParamBound Model::param_bounds(const ParamRef &pr) const
 /// Works out which parameters can be directly sampled from
 void Model::set_param_direct_sample()
 {
-	return;
 	if(mode != INF && mode != EXT) return;
 		
 	for(auto th = 0u; th < param_vec.size(); th++){
@@ -5727,8 +5726,14 @@ void Model::set_param_direct_sample()
 						else{
 							const auto &eq = eqn[me.eqn_ref];
 							if(eq.is_param_linear(th)){
-								if(al.type == MARKOV_LIKE_AFFECT) type2 = MARKOV_RATE_DS;
-								else type2 = MARKOV_POP_RATE_DS;
+								if(al.type == MARKOV_LIKE_AFFECT){
+									if(me.rate) type2 = MARKOV_RATE_DS;
+									else type2 = MARKOV_MEAN_DS;
+								}
+								else{
+									if(me.rate) type2 = MARKOV_POP_RATE_DS;
+									else type2 = MARKOV_POP_MEAN_DS;
+								}
 							}
 						}
 					}

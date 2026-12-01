@@ -92,9 +92,10 @@ string encode(string &te)
 		hash.add(dic.size(),vec);
 		dic.push_back(vec);
 	}
-	
+
 	vector <unsigned int> output;
 	
+	// On testing, this seems to be to slowest part of the algorithm
 	auto imax = list.size();
 	auto i = 0u;
 	while(i < imax){
@@ -146,7 +147,7 @@ string encode(string &te)
 	
 	//cout << (unsigned int)((100.0*out.length())/len_start) << "% compression ratio" << endl;
 	
-	if(true){ // Tests to see if decode the same
+	if(false){ // Tests to see if decode the same // TURN OFF
 		auto te_out = decode(output);
 			
 		if(te != te_out){
