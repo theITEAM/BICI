@@ -73,18 +73,12 @@ Note, on some operating systems its necessary to 'load module load mpi/openmpi-x
 	
 ### Simulation study operations:
 
-	tornado - Generates scripts used to create a tornado plot (used for validation, see Appendix N of the manual for details).
-		E.g. ./bici-para dir/file.bici tornado dir2/spec.txt
+	sim-study - Generates scripts used to create a simulation study (see Appendix N for details).
+		E.g. ./bici-para dir/file.bici -spec="dir2/spec.txt" sim-study
 	
-	tornado-res - Once the scripts from 'tornado' have been run, this collates the results.
-		E.g. ./bici-para dir/file.bici tornado-res dir2/spec.txt
+	tornado-res - Once the scripts from 'sim-study' have been run, this collates the results.
+		E.g. ./bici-para dir/file.bici -spec="dir2/spec.txt" sim-study-res
 	
-	scan - Generates scripts used to create a tornado plot (used for simulation studies, see Appendix N of the manual for details).
-		E.g. ./bici-para dir/file.bici scan dir2/spec.txt
-	
-	scan-res - Once the scripts from 'scan' have been run, this collates the results.
-		E.g. ./bici-para dir/file.bici scan-res dir2/spec.txt
-
 ## MODIFICATION 
 
 Various modification can be made on the command line:
