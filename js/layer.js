@@ -488,19 +488,21 @@ class Layer
 		let back_col; 
 		let fo = get_font(si_radio);
 		let ac = "RadioButton"; 
+		let print;
 		if(op){
 			back_col = op.back_col;
 			if(op.fo != undefined) fo = op.fo;
 			if(op.disable == true) ac = undefined;
+			print = op.print;
 		}
 	
-		this.add_button({value:value, x:xx, y:yy, dx:1.2, dy:1.2, ac:ac, type:"RadioButton", source:source, back_col:back_col, print:op.print});
+		this.add_button({value:value, x:xx, y:yy, dx:1.2, dy:1.2, ac:ac, type:"RadioButton", source:source, back_col:back_col, print:print});
 		
 		let dx; 
 		if(source.param) dx = plot_param_info(te,si_radio).w+0.4;
 		else dx = text_width(te,fo)+0.4;
 		
-		this.add_button({te:te, x:xx+1.2, y:yy+0.1, dx:dx, dy:1, type:"RadioButtonText", source:source, col:BLACK, fo:fo, back_col:back_col, print:op.print});
+		this.add_button({te:te, x:xx+1.2, y:yy+0.1, dx:dx, dy:1, type:"RadioButtonText", source:source, col:BLACK, fo:fo, back_col:back_col, print:print});
 		
 		return x + text_width(te,get_font(si_radio))+3;
 	}
@@ -769,6 +771,7 @@ class Layer
 		let textcol_pop_store = BLACK;
 		let textcol_ie_store = BLACK;
 		let textcol_fe_store = BLACK;
+		let textcol_emb_store = BLACK;
 		
 		let text_nrow = 1;
 
@@ -870,14 +873,17 @@ class Layer
 						switch(ch){
 						case "{": textcol_pop_store = textcol; textcol = POP_COL; break;
 						case "[": textcol_ie_store = textcol; textcol = IE_COL; break;
-						case "〈": textcol_fe_store = textcol; textcol = FE_COL; break;
+						case "〈":
+							if(textcol == FE_COL){ textcol_emb_store = textcol; textcol = EMB_COL;}
+							else{ textcol_fe_store = textcol; textcol = FE_COL;}
+							break;
 						case "Σ": case "∫": textcol = SUM_COL; break;
 						
 						case "+": case "-": case "*": case "×": case "/":
 						case "0": case "1": case "2": case "3": case "4": 
 						case "5": case "6": case "7": case "8": case "9":
 						case ".": case "(": case ")": case "→":
-							if(eqn_edit) textcol = BLACK;
+							if(eqn_edit && textcol != EMB_COL) textcol = BLACK;
 							break;
 							
 						case "|":
@@ -913,7 +919,10 @@ class Layer
 					
 					if(ch == "}") textcol = textcol_pop_store;
 					if(ch == "]") textcol = textcol_ie_store;
-					if(ch == "〉") textcol = textcol_fe_store;
+					if(ch == "〉"){
+						if(ch == EMB_COL) textcol = textcol_emb_store;
+						else textcol = textcol_fe_store;
+					}
 					cx += w;
 				}
 			}
@@ -1295,6 +1304,7 @@ class Layer
 		case "CreateEditParamContent": add_create_edit_param_buts(this); break;
 		case "CreateEditAmatrixContent": add_Amatrix_buts(this); break;
 		case "BubbleScrollable": add_bubble_scrollable_buts(this); break;
+		case "BubbleScrollable2": add_bubble_scrollable_buts(this); break;
 		case "GraphContent": inter.graph.content(this); break;
 		case "GraphWarn": inter.graph.warning(this); break;
 		case "Axes": inter.graph.axes(this); break;
@@ -1434,8 +1444,7 @@ class Layer
 		case "seq_var": eqn = edit_source.spec.seq_var_eqn; break;
 		case "snp_root": te = edit_source.spec.snp_root; break;
 		case "num_basep": te = String(edit_source.numbp); break;
-		case "frac_obs": te = String(edit_source.frac_obs); break;
-		case "trap_prob": eqn = edit_source.spec.trap_prob_eqn; break;
+		case "frac_obs_eqn": eqn = edit_source.frac_obs_eqn; break;
 		case "pos_result": te = edit_source.spec.pos_result; break;
 		case "neg_result": te = edit_source.spec.neg_result; break;
 		case "percent": te = edit_source.spec.percent; break;
@@ -1521,6 +1530,7 @@ class Layer
 		case "fixed_time": te = inter.bubble.fixed_time; break;
 		case "const_column": te = inter.bubble.const_column; break;
 		case "time_gen": te = String(edit_source.time_gen); break;
+		case "time_gen2": te = String(edit_source.time_gen2); break;
 		case "time_step": te = String(edit_source.time_step); break;
 		case "alpha_val": te = String(inter.bubble.alpha_val); break;
 		case "BF_val": te = String(inter.bubble.BF_val); break;

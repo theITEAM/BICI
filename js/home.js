@@ -200,7 +200,7 @@ function initialise_section()
 		ex_mod.push({te:"S2.4: Uncertain initial conditions for IBM using individual state", mod:"SE1.2",link:true, mod_type:"IBM"});
 		ex_mod.push({te:"S2.5: Uncertain initial conditions for IBM using population distribution", mod:"SE1.2",link:true, mod_type:"IBM"});
 		
-		ex_mod.push({te:"3) Enfored movements",help:"Here enforce movement of individuals/populations are considered."+mod_mess});
+		ex_mod.push({te:"3) Enforced movements",help:"Here enforce movement of individuals/populations are considered."+mod_mess});
 	
 		ex_mod.push({te:"S3.1: Add / remove individuals from PBM", mod:"CE3.1", link:true, mod_type:"POP"});
 		ex_mod.push({te:"S3.2: Add / move / remove individuals from IBM",link:true, mod_type:"IBM"});

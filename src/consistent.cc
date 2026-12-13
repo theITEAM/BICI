@@ -401,6 +401,71 @@ vector <IndRef> State::force_consistent_solution()
 						for(const auto &no : node) map_co[no.c] = UNSET;
 					}
 					
+					// Combines together observations at the same time
+					vector <TotalObs> total_obs_new;
+					vector <bool> turn_off(kmax,false);
+					
+					for(auto k = 0u; k < kmax; k++){
+						if(!turn_off[k]){
+							auto &to = total_obs[k];
+							
+							vector <unsigned int> list;
+										
+							auto tdiv = to.tdiv;
+							auto kk = k+1; 
+							while(kk < kmax && total_obs[kk].tdiv == tdiv){
+								if(total_obs[kk].pos_tr == to.pos_tr){
+									list.push_back(kk);
+									turn_off[kk] = true;
+								}
+								kk++;
+							}							
+
+							if(list.size() > 0){
+								if(to.pos_tr){ // Possible transitions at the end
+									vector <ConsistTrans> vec;
+									for(auto i = 0u; i < to.pos_tr_list.size(); i++){
+										auto pt = to.pos_tr_list[i];
+										auto trg = pt.trg;
+										auto fl = false;
+										for(auto kk : list){
+											const auto &to2 = total_obs[kk];
+											auto i2 = 0u; 
+											while(i2 < to2.pos_tr_list.size() && to2.pos_tr_list[i2].trg != trg) i2++;
+											if(i2 == to2.pos_tr_list.size()) fl = true;
+										}
+										
+										if(fl == false) vec.push_back(pt);
+									}
+		
+									to.pos_tr_list = vec;
+								}
+								else{          // Possible comartments at the end  
+									vector <ConsistComp> vec;
+									for(auto i = 0u; i < to.pos_co_list.size(); i++){
+										auto pc = to.pos_co_list[i];
+										auto c = pc.c;
+										for(auto kk : list){
+											const auto &to2 = total_obs[kk];
+											auto i2 = 0u; 
+											while(i2 < to2.pos_co_list.size() && to2.pos_co_list[i2].c != c) i2++;
+											if(i2 == to2.pos_co_list.size()) pc.prob = 0;
+											else pc.prob *= to2.pos_co_list[i2].prob;
+										}
+										
+										if(pc.prob != 0) vec.push_back(pc);
+									}
+		
+									to.pos_co_list = vec;
+								}
+							}
+							
+							total_obs_new.push_back(to);
+						}
+					}
+					total_obs = total_obs_new;
+					kmax = total_obs.size();
+
 					if(pl){
 						cout << endl << "Total node" << endl; 	
 						for(auto k = 0u; k < kmax; k++){
@@ -436,7 +501,7 @@ vector <IndRef> State::force_consistent_solution()
 							}
 						}
 					}
-							
+					
 					// Constructs event sequence
 					auto not_possible = false;
 					
@@ -696,8 +761,11 @@ vector <IndRef> State::force_consistent_solution()
 								cout << "Liobs after: " << ssp.Li_obs_ind[i] << endl;
 							}
 
-							if(ssp.inconsistent(i)) emsg("Still not consistent");
-	
+							if(ssp.inconsistent(i)){
+								//cout << 
+								emsg("Individual '"+ind.name+"' still not consistent");
+							}
+							
 							accept_update_ind(uii);
 						}
 						

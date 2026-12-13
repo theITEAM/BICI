@@ -637,6 +637,7 @@ struct Tag {                       // Stores information about a single tag in a
 };
 
 struct DataSource {                // Stores information about a data source
+	DataSource(){ source_error = false;}
 	string name;                     // The name of the data source 
 	unsigned int index;              // Index within vector
 	Command cname;                   // The name of the command
@@ -663,6 +664,8 @@ struct DataSource {                // Stores information about a data source
 	DataSourceType type;             // Whether coming from sim, inf, or post-sim
 	unsigned int line_num;           // The line number which loads up the data source
 	bool active;                     // Determines if active or not
+	bool source_error;               // Determines if there us a source error
+	vector <unsigned int> param_list;// List parameters associated with data source
 };
 
 struct LinesRaw {                  // Stores the string and line number
@@ -726,6 +729,12 @@ struct DynamicInfo {               // Stores any dynamic-sim information
 struct PrTimeRange {        // Gets the time range for a parameter reference
 	unsigned int ti_min;
 	unsigned int ti_max;
+};
+
+struct AllParam {                  // Stores information about all parameters in BICI-script
+	string name;                     // The name of parameter
+	bool time_dep;                   // Time dependency
+	unsigned int line_num;           // The line num in input file when parameter is defined
 };
 
 struct Param {                     // Stores a model parameter
@@ -1302,6 +1311,7 @@ struct EnterCla {                  // Sets information about individuals enterin
 };
 
 struct Enter {                     // Stores a probability distribution for entering ind
+	unsigned int so;                 // References the data source
 	string name;                     // Reference name
 	double tdiv;                     // The time the individual enters
 	unsigned int c_set;              // If the global c value is set (otherwise eqn is used)
@@ -1434,6 +1444,7 @@ struct IndSampler {                // Used as an individual sampler
 };
 
 struct PopFilter {                 // Stores filter used for population data
+	unsigned int so;                 // References the source 
 	string name;                     // The name of the filter
 	vector <EquationInfo> comp_prob_eqn; // Provides probability of in different global compartments
 	vector <bool> eqn_zero;          // Set to true if the equation is zero
@@ -1454,6 +1465,7 @@ struct PopData {                   // Stores information about a population meas
 };
 
 struct PopTransFilter {            // Stores filter used for population transition data
+	unsigned int so;                 // References the source 
 	string name;                     // The name of the filter
 	vector <EquationInfo> trans_prob_eqn; // Gives prob eqn for global transitions 
 	vector <bool> eqn_zero;          // Set to true if the equation is zero
@@ -1543,6 +1555,7 @@ struct ListMap {                   // Lists used for adding and removing unobser
 };
 
 struct ObsTrans {                  // Information about observed individual transitions
+	unsigned int so;                 // References the data source
 	string name;                     // The name of the observed transition
 	ObsType type;                    // Determines if trans, source or sink
 	vector <EquationInfo> tra_prob_eqn; // Gives transition probability [trg]
@@ -1733,6 +1746,8 @@ struct WAIFWdata {                 // Stores who aquires infection from whom
 
 struct GeneticData {               // Stores genetic data
 	bool on;                         // Determines if genetic data is turned on
+	unsigned int so;                 // References the data source
+	unsigned int so_p;               // References the species the data source is stored in
 	EquationInfo mut_rate;           // The equation for the mutation rate
 	EquationInfo seq_var;            // The equation for the sequence variation
 	unsigned int nSNP;               // The number of SNPs
@@ -2272,15 +2287,17 @@ struct SimStudyParam {                     // Store parameter informatrion
 
 struct SpecInfoTag {
 	string ta;
+	string li; 
 	string value;
+	vector <string> lines;
 };
 
 struct SpecInfo {                          // Stores information about scanning a parameter
-	SpecInfo(){ para = false; rep_num = 1; rep_mean_uncertainty = false; no_sort = false; block_num = UNSET;}
+	SpecInfo(){ para = false; rep_num = 1; rep_mean_uncertainty = false; no_sort = false; block_num = UNSET; hpc = false;}
 	SpecInfoType type;                       // Determines the type oif specification (tornado or scan)
 	string command;                          // The execution command
+	string file;                             // The BICI file
 	string spec_file;                        // The specification file
-	string hpc_script;                       // Stores any hpc script
 	string report_name;                      // Default report name
 	SimStudyParam param;                     // The parameter (for scan)	
 	SimStudyParam param_x, param_y;          // The parameters (for scan2d)	
@@ -2293,6 +2310,9 @@ struct SpecInfo {                          // Stores information about scanning 
 	string script_name;                      // The name of the script
 	ExtinctInfo extinct_info;                // Information about stopping epidemic extinction
 	vector <string> data_sim;                // Stores lines which define data
+	bool hpc;                                // Determines if hpc script is used
+	vector <string> hpc_script_before;       // Stores any hpc script before
+	vector <string> hpc_script_after;        // Stores any hpc script before
 	vector <SpecInfoTag> tag_info;           // Stores tags
 };
 
@@ -2347,7 +2367,7 @@ struct Intervention {              // Stores an intervention
 	InterventionType type;           // The type of intervention
 	string name;                     // The name of the intervention
 	vector <double> times;           // The times of the intervention
-	double frac;                     // The fraction of individuals tested
+	EquationInfo frac_eqn;           // The fraction of individuals tested
 	double time_gap;                 // The time individual is culled after positive test
 	unsigned int cl;                 // The classification for the test
 	EquationInfo Sp;                 // Gives the specificity of the test
@@ -2595,6 +2615,7 @@ struct NormalIntSampler {                // Used to sample from the integer norm
 
 struct SimStudyRun {                     // Used for tornado or scan results
 	string file;                           // The file name
+	unsigned int num;                      // The run number
 	double value, value_x, value_y;        // The simulation value (for scan)
 	unsigned int rep;                      // The replicate number
 	bool success;                          // Set if successfully run
@@ -2616,6 +2637,12 @@ struct ParamValPrior {                   // When simulating this specified a par
 	string name;                           // The name of the parameter
  	double val;                            // The value of the parameter
  	string prior;                          // The prior specification
+	bool time_vari;                        // Determines if time dependent
+	string knot_times;                     // Knot times
+	string knot_values;                    // Knot values
+	SplineType spline_type;                // Store the type of spline
+	vector <double> spline;                // Stores th spline 
+	bool not_add;                          // Determines if not adding to script
 };
 
 struct ParamBound {                      // Sets the bound a parameter can have
@@ -2633,6 +2660,7 @@ struct GraphPos {                        // Graph position
 struct GraphElement {
 	GraphElement(){ mincol = UNSET; maxcol = UNSET;}
 	//string file;
+	string name;
 	GraphType type;
 	string col;
 	unsigned int lw;
@@ -2661,8 +2689,8 @@ struct Graph {                           // Stores graphs (for simulation study 
 	void add_uncertain_line(const Table &tab, unsigned int x_col, unsigned int sd_col, unsigned int mean_col, unsigned int lw, LineType line_type, string col, string key, unsigned int filt_col, double filter_val, bool add_vert);
 	void add_const_line(double x1, double x2, double val, unsigned int lw, LineType line_type, string col, string key);
 	void add_point(const Table &tab, unsigned int xcol, unsigned int ycol, unsigned int lw, PointType point_type, string col, string key, unsigned int filt_col, double filter_val);
-	void add_grid(const Table &tab, const vector <double> &value_sim_x, const vector <double> &value_sim_y, unsigned int valcol);
-	void add_grid_uncertain(const Table &tab, const vector <double> &value_sim_x, const vector <double> &value_sim_y, unsigned int sd_col, unsigned int mean_col);
+	void add_grid(string name, const Table &tab, const vector <double> &value_sim_x, const vector <double> &value_sim_y, unsigned int valcol);
+	void add_grid_uncertain(string name, const Table &tab, const vector <double> &value_sim_x, const vector <double> &value_sim_y, unsigned int sd_col, unsigned int mean_col);
 	void set_zrange();
 	void add_xerror(const Table &tab, unsigned int xcol, unsigned int ycol, unsigned int mincol, unsigned int maxcol, unsigned int lw, LineType line_type, string col, string key);
 	void add_yerror(const Table &tab, unsigned int xcol, unsigned int ycol, unsigned int mincol, unsigned int maxcol, unsigned int lw, LineType line_type, string col, string key, unsigned int filt_col, double filter_val);

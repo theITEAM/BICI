@@ -1806,6 +1806,8 @@ void Input::set_val_from_ele(string ele, const vector <unsigned int> &ind, Param
 /// Sets spline based on knot-times and smooth specification
 void Input::set_spline(SplineType type, string knot_times_str, string smooth, vector <string> &knot_times, vector <string> &knot_times_out, bool use_inf_time, Param &par)
 {
+	//if(model.mode == DATA_DEL) return;
+	
 	par.spline_info.on = true;
 
 	par.spline_info.type = type;

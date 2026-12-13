@@ -362,7 +362,7 @@ void Input::import_data_table_command(const CommandLine &cline, bool active)
 	}
 	
 	data_source_check_error(ds);
-	
+
 	ds.index = model.species[p].source.size();
 	
 	model.species[p].source.push_back(ds);
@@ -1249,9 +1249,17 @@ void Input::define_command()
 void Input::param_command()
 {
 	auto full_name = get_tag_value("name"); if(full_name == ""){ cannot_find_tag(); return;}
-	
+
 	auto pp = get_param_prop(full_name);
 
+	{ // Stores all the parameters (used uder data simulation)
+		AllParam allp;
+		allp.name = pp.name;
+		allp.time_dep = pp.time_dep;
+		allp.line_num = line_num;
+		model.all_param.push_back(allp); 
+	}
+	
 	Param par(model.constant); 
 	par.variety = UNSET_PARAM;
 	par.name = pp.name;
@@ -1316,7 +1324,7 @@ void Input::param_command()
 	}
 	
 	switch(mode){
-	case INF: case EXT:
+	case INF: case EXT: case DATA_DEL:
 		value = "";
 		if(prior_const != ""){ cons = ""; reparam = "";}
 		break;
@@ -1324,8 +1332,8 @@ void Input::param_command()
 	case PPC:
 		value = "";
 		break;
-		
-	case SIM: case DATA_SIM: case DATA_SHOW: case DATA_DEL: case DATA_CLEAR: 
+	
+	case SIM: case DATA_SIM: case DATA_SHOW: case DATA_CLEAR: 
 	case COMPRESS: case DECOMPRESS:
 		prior = ""; prior_split = ""; prior_const = "";
 		if(par.sim_sample == false){ dist = ""; dist_split = "";}
@@ -1635,15 +1643,15 @@ void Input::param_command()
 			return;
 		}
 	}
-	
+
 	if(par.variety == UNSET_PARAM){
 		if(par.not_set){
 			switch(model.mode){	
-			case INF: case PPC: case EXT:
+			case INF: case PPC: case EXT: case DATA_DEL:
 				alert_import("A prior should be set for parameter '"+par.full_name+"'");
 				break;
 	
-			case SIM: case DATA_SIM: case DATA_SHOW: case DATA_DEL:
+			case SIM: case DATA_SIM: case DATA_SHOW:
 				alert_warning("A value has not been set for parameter '"+par.full_name+"'. Ignore this warning if this parameter is used in the observation process.");
 				break;
 				
@@ -2738,15 +2746,18 @@ void Input::test_and_cull_command()
 	is_positive(time_gap,"time-gap");
 	
 	auto frac = get_tag_value("frac"); if(frac == "") frac = "1";
-	is_zeroone(frac,"frac");
+	if(number(frac) != UNSET){
+		is_zeroone(frac,"frac");
+	}
 	
 	Intervention inter;
 	inter.type = TEST_AND_CULL_INT;
 	inter.name = name;
 	inter.times = get_times();
 	inter.time_gap = number(time_gap);
-	inter.frac = number(frac);
 	
+	inter.frac_eqn = he(add_equation_info(frac,FRAC_TEST_AND_CULL));
+		
 	auto Sp = get_tag_value("Sp"); if(Sp == ""){ cannot_find_tag(); return;}
 	
 	inter.Sp = he(add_equation_info(Sp,SP_TEST_AND_CULL));

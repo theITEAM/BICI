@@ -23,10 +23,10 @@ void Species::initialise_data(Operation mode)
 	Hash hash_pop_trans_filter; 
 	
 	print_diag("load data start");
-	
+
 	for(const auto &so : source){
 		print_diag("load "+so.name);
-		
+	
 		if(so.active){
 			switch(so.cname){
 			case INIT_POP: init_pop_data(so); break;
@@ -748,7 +748,7 @@ void Species::add_ind_data(const DataSource &so)
 	
 		if(ncla+2 != tab.ncol) emsg_input("Columns not right2");
 		
-		auto name = t_str;
+		auto name = tstr(so.index)+"|"+t_str;
 		vector <string> val;
 		for(auto cl = 0u; cl < ncla; cl++){
 			const auto &el = tab.ele[j][cl+2]; 
@@ -773,6 +773,7 @@ void Species::add_ind_data(const DataSource &so)
 			}
 		
 			Enter ep;
+			ep.so = so.index;
 			ep.name = name;
 			ep.tdiv = calc_tdiv(t,details); 
 			ep.c_set = c_set;
@@ -1110,15 +1111,15 @@ void Species::test_data(const DataSource &so)
 			const auto &om = so.obs_model;
 			const auto &dts = om.diag_test_sens;
 			if(so.cl != dts.cl) emsg("Test cl does not agree");
-			
-			auto Sp = om.Sp_str; 
-			
+		
+			auto Sp = add_bound(om.Sp_str,LOWER_UPPER_BOUND);
+	
 			vector <string> prob_str;
 			const auto &claa = cla[so.cl];
 			if(dts.comp.size() != claa.ncomp) emsg("comp size wrong");
 			for(auto c = 0u; c < claa.ncomp; c++){ 
-				auto Se = dts.comp[c].Se_str;
-			
+				auto Se = add_bound(dts.comp[c].Se_str,LOWER_UPPER_BOUND);
+				
 				if(dts.comp[c].on){  // Compartment is test sensitive
 					if(test_res) prob_str.push_back(Se);
 					else prob_str.push_back("1-("+Se+")");
@@ -1128,7 +1129,7 @@ void Species::test_data(const DataSource &so)
 					else prob_str.push_back("1-("+Sp+")");
 				}
 			}
-			
+		
 			ob.c_obs_prob_eqn = create_eqn_vector(prob_str,COMP_PROB,so);
 			
 			ob.cl = so.cl;
@@ -1164,7 +1165,7 @@ void Species::population_data(const DataSource &so, Hash &hash_pop_filter)
 		}
 		else{
 			auto col = 1;
-			auto name = so.filter_str;
+			auto name = tstr(so.index); //so.filter_str;
 			for(auto cl = 0u; cl < ncla; cl++){
 				if(cf.cla[cl].type == FILE_FILT){
 					name += "|file:"+tab.ele[j][col];
@@ -1190,6 +1191,7 @@ void Species::population_data(const DataSource &so, Hash &hash_pop_filter)
 				}	
 				
 				PopFilter pofi; 
+				pofi.so = so.index;
 				pofi.name = name;
 				pofi.comp_prob_eqn = create_eqn_vector(global_convert(cf2),COMP_PROB,so);
 				pop_filter.push_back(pofi);
@@ -1360,6 +1362,7 @@ void Species::trans_data(const DataSource &so)
 		
 	auto prob_str = trans_global_convert(so.cl,trans_filt,cf);
 	ObsTrans ob_tr;
+	ob_tr.so = so.index;
 	ob_tr.name = so.filter_trans_str;
 	ob_tr.type = OBS_TRANS_EV; 
 	ob_tr.tra_prob_eqn = create_eqn_vector(prob_str,TRANS_PROB,so);
@@ -1450,7 +1453,8 @@ void Species::popu_trans_data(const DataSource &so, Hash &hash_pop_trans_filter)
 		}
 		else{
 			auto col = 2;
-			auto name = so.filter_trans_str+"|"+so.filter_str;
+			//auto name = so.filter_trans_str+"|"+so.filter_str;
+			auto name = tstr(so.index);
 			for(auto cl = 0u; cl < ncla; cl++){
 				if(cl != so.cl && cf.cla[cl].type == FILE_FILT){	
 					name += "|file:"+tab.ele[j][col];
@@ -1479,6 +1483,7 @@ void Species::popu_trans_data(const DataSource &so, Hash &hash_pop_trans_filter)
 				auto prob_str = trans_global_convert(so.cl,trans_filt,cf2);
 		
 				PopTransFilter pofi; 
+				pofi.so = so.index;
 				pofi.name = name;
 				pofi.trans_prob_eqn = create_eqn_vector(prob_str,TRANS_PROB,so);
 				pop_trans_filter.push_back(pofi);
@@ -1869,15 +1874,20 @@ string Species::add_bound(string te, BoundType bound) const
 	stringstream ss;
 	switch(bound){
 	case LOWER_BOUND:
-		ss << "max(" << te << "|" << LOW_BOUND << ")"; 
+		ss << "max(" << te << "|" << tstr_not_scientific(LOW_BOUND,13) << ")"; 
 		break;
 		
 	case LOWER_UPPER_BOUND: 
-		ss << "min(max(" << te << "|" << LOW_BOUND << ")|" << UP_BOUND<< ")";
+		ss << "min(max(" << te << "|" << tstr_not_scientific(LOW_BOUND,13) << ")|" << tstr_not_scientific(UP_BOUND,13) << ")";
+		break;
+ 
+	case NO_BOUND:
+		ss << te; 
 		break;
 
 	default: emsg_input("Bound not reconginsed"); break;
 	}
+	
 	return ss.str();
 }
 
@@ -1990,6 +2000,7 @@ void Species::set_default_enter()
 	
 	if(fl == true){
 		Enter ep;
+		ep.so = UNSET;
 		ep.name = "Uninformative"; 
 		ep.tdiv = 0; 
 		ep.c_set = UNSET;
@@ -2339,5 +2350,31 @@ void Species::check_add_ind_warning() const
 		
 			display_warning(str);
 		}
+	}
+}
+
+
+/// Finds which parameters have been used
+vector <bool> Species::find_used(const vector <Param> &param) const
+{
+	vector <bool> used;
+	for(auto th = 0u; th < param.size(); th++){
+		used.push_back(param[th].used);
+	}
+	return used;
+}
+
+
+/// Adds parameter onto source data
+void Species::add_source_param(unsigned int so_ref, const vector <Param> &param, const vector <bool> &used)
+{
+	if(so_ref == UNSET) return;
+	
+	auto &so = source[so_ref];
+	
+	for(auto th = 0u; th < param.size(); th++){
+		if(!used[th] && param[th].used){
+			add_to_vec(so.param_list,th);
+		}			
 	}
 }

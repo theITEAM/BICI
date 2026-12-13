@@ -380,10 +380,11 @@ function import_data_table_command(cname)
 		is_positive(time_gap,"time-gap");
 		spec.time_gap = time_gap;
 		
-		let frac_obs = get_tag_value("frac");
-		if(frac_obs == "") frac_obs = "1";
-		is_zeroone(frac_obs,"frac");
-		so.frac_obs = frac_obs;
+		let frac = get_tag_value("frac");
+		if(frac == "") frac = "1";
+		if(!isNaN(frac)) is_zeroone(frac,"frac");
+	
+		so.frac_obs_eqn = create_equation(frac,"frac_obs_eqn");
 		
 		so.time_radio = {value:"Periodic"};
 		
@@ -392,12 +393,14 @@ function import_data_table_command(cname)
 			is_positive(dt,"dt");
 			so.time_radio = {value:"Periodic"};
 			so.time_gen = dt;
+			so.time_gen2 = "";
 		}	
 		else{
 			let times = get_tag_value("times");
 			if(times != ""){
 				so.time_radio = {value:"Specified"};
-				so.time_gen = times;
+				so.time_gen = "";
+				so.time_gen2 = times;
 			}
 		}			
 	}
@@ -2894,7 +2897,7 @@ function sim_study_data_command()
 	
 	let lines = fi.te.split("\n");
 
-	let type="", command="", directory="", report="", spec_file="", spec_info=[], data_sim=[], graphs=[];
+	let type="", time="", version="", command="", directory="", report="", spec_file="", spec_info=[], data_sim=[], graphs=[];
 		
 	let reading = "info";
 	for(let i = 0; i < lines.length; i++){
@@ -2911,6 +2914,8 @@ function sim_study_data_command()
 			
 			switch(ta){
 			case "type": type = value; break;
+			case "time": time = remove_single_quote(value); break;
+			case "version": version = remove_single_quote(value); break;
 			case "command": command = value; break;
 			case "file": spec_file = value; break;
 			case "directory": directory = value; break;
@@ -2930,8 +2935,7 @@ function sim_study_data_command()
 		}
 	}
 		
-		
-	model.sim_study_info = { type:type, command:command, directory:directory, report_name:report, spec_file:spec_file, spec_info:spec_info, data_sim: data_sim};
+	model.sim_study_info = { type:type, time:time, version:version, command:command, directory:directory, report_name:report, spec_file:spec_file, spec_info:spec_info, data_sim: data_sim};
 
 	for(let li = 0; li < graphs.length; li++){
 		let lin = graphs[li].trim();
@@ -2951,6 +2955,8 @@ function sim_study_data_command()
 				let type = spl[i];
 				if(type == "grid"){
 					i++;
+					let name = spl[i]; i++;
+						
 					let value_x = [];
 					let nval_x = Number(spl[i]); i++;
 					for(let k = 0; k < nval_x; k++){
@@ -2971,7 +2977,7 @@ function sim_study_data_command()
 						i++;
 					}
 				
-					el = {type:type, value_x:value_x, value_y:value_y, grid_value:grid_value};
+					el = {name:name, type:type, value_x:value_x, value_y:value_y, grid_value:grid_value};
 				}
 				else{
 					el = {type:type, col:spl[i+1], lw:spl[i+2], line_type:spl[i+3], point_type:spl[i+4], key:spl[i+5], pos:[]};
@@ -2989,7 +2995,45 @@ function sim_study_data_command()
 				gr.ele.push(el);
 			}
 		
-			if(i+1 != spl.length) prr("size problem");
+			// Adds radio button if different layers
+			let grid = false;
+			let list = []; 
+			for(let k = 0; k < gr.ele.length; k++){
+				let el = gr.ele[k];
+				if(el.type == "grid"){
+					grid = true;
+					list.push({ name:el.name});
+				}
+			}
+			
+			if(list.length > 0){
+				gr.layer_sel = { value:0};
+				gr.layer_list = list; 
+			}
+			
+			if(grid){ // Creates radio buttons for x-cut select
+				let list = [];
+				let value_y = gr.ele[0].value_y;
+
+				for(let k = 0; k < value_y.length; k++){
+					list.push({ name:value_y[k]});
+				}
+				gr.x_cut_set_list = list;
+				gr.x_cut_set_sel = { value:0};
+			}
+			
+			if(grid){ // Creates radio buttons for y-cut select
+				let list = [];
+				let value_x = gr.ele[0].value_x;
+
+				for(let k = 0; k < value_x.length; k++){
+					list.push({ name:value_x[k]});
+				}
+				gr.y_cut_set_list = list;
+				gr.y_cut_set_sel = { value:0};
+			}
+			gr.grid = grid;
+			
 			graph_list.push(gr);
 		}
 	}

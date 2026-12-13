@@ -7,6 +7,7 @@ function extract_equation_properties(eqn)
 	eqn.param = [];                                  // Parameters in the equation
 	eqn.ind_eff = [];                                // Individual effect in the equation
 	eqn.fix_eff = [];                                // Fixed effects in the equation
+	eqn.embedded = [];                               // Any embedded quantities
 	eqn.pop = [];                                    // Populations in the equation
 	eqn.sum = [];                                    // Sums in the equation
 	eqn.tint = [];                                   // Time integral in the equation
@@ -47,7 +48,7 @@ function extract_equation_properties(eqn)
 		eqn.warn.push({te:res.msg, cur:res.op, len:1});
 		return;
 	}
-	
+
 	let lin2 = lin;
 	let icur2 = icur;
 
@@ -115,6 +116,8 @@ function extract_equation_properties(eqn)
 				let tex = lin2.substr(ist,i-ist);
 				check_tint(tex,icur2+ist,lin2,i,eqn);
 			}
+			
+			i = check_embedded(i,lin2,eqn);
 			
 			let ch = lin2.substr(i,1);
 			
@@ -201,6 +204,7 @@ function extract_equation_properties(eqn)
 	check_indexes_match(eqn);
 
 	let wa;
+	
 	switch(eqn.mode){  // Works out if equation is valid given the mode
 	case "all":                  // Allows for anything
 		break;
@@ -217,8 +221,8 @@ function extract_equation_properties(eqn)
 	case "param only":          // Allows a constant or single parameter (no population, ie, fe)
 		if(eqn.ind_eff.length > 0) wa = "Cannot contain individual effects"; 
 		if(eqn.fix_eff.length > 0) wa = "Cannot contain fixed effects"; 
-		if(eqn.time_vari) wa = "Cannot be time varying"; 
 		if(eqn.pop.length > 0) wa = "Cannot contain populations"; 
+		if(eqn.time_vari) wa = "Cannot be time varying"; 
 		if(eqn.param.length > 1) wa = "Can only be constant or contain one parameter"; 
 		if(eqn.param.length == 1){	
 			if(par_dep(eqn.param[0])) wa = "Cannot contain parameter with dependency";
@@ -340,6 +344,154 @@ function par_dep(par)
 		if(par.dep[j] != "t") return true;
 	}
 	return false;
+}
+
+
+/// Converts from text to an embedded form
+function text_to_embedded(cont)
+{	
+	let spl = cont.split("|");
+	if(spl.length < 2 || spl.length > 3){
+		return "The embedded expression '〈〈"+cont+"〉〉' must be of the form '〈〈param | value | prior〉〉', e.g. '〈〈a | 1 | uniform(0,1)〉〉'.";
+	}
+	
+	// Checks name
+	let name = spl[0];
+	
+	let spl2 = name.split("(");
+	
+	let emb = {};
+		
+	let fl = false;
+	
+	// Gets parameter name
+	switch(spl2.length){
+	case 1: // No time variation
+		emb.name = name;
+		break;
+	
+	case 2: // Time variation
+		{
+			emb.name = spl2[0];
+			
+			let con = spl2[1].trim();
+			if(!end_str(con,")")) fl = true;
+			else{
+				con = con.substr(0,con.length-1);
+			}
+			
+			let spl3 = con.split("=");
+			if(spl3.length != 2) fl = true;
+			else{
+				if(spl3[0].trim() != "t") fl = true;
+				else{
+					let spl4 = spl3[1].split(":");
+					
+					emb.spline = LINEAR_SPL;
+					
+					switch(spl4.length){
+					case 1: break;
+					case 2:
+						spl4[1] = spl4[1].trim();
+						switch(spl4[1]){
+						case "linear": emb.spline = LINEAR_SPL; break;
+						case "square": emb.spline = SQUARE_SPL; break;
+						case "cubic +ve": emb.spline = CUBICPOS_SPL; break;
+						case "cubic": emb.spline = CUBIC_SPL; break;
+						default: return "'"+spl4[1]+"' is not a valid spline type. Should be 'linear', 'square', 'cubic +ve' or 'cubic'";
+						}
+						break;
+				
+					default: 
+						return "The expression '"+spl3[1]+"' is not understood"; 
+					}
+					
+					let knots = spl4[0];
+				
+					let warn = check_knot_times(knots);
+					if(warn != "") return warn;
+					
+					emb.knots = knots.split(",");
+					
+					emb.time_dep = true;
+				}
+			}
+		}
+		break;
+		
+	default: fl = true; break;
+	}
+	
+	{
+		let na = emb.name;
+		for(let j = 0; j < na.length; j++){
+			let ch = na.substr(j,1);
+			if(chnotallowed.includes(ch) || name_notallow.includes(ch)){
+				fl = true;
+			}
+		}
+	}
+	
+	if(fl){
+		return "'"+name+"' is not a valid parameter name";
+	}
+	
+	// Gets value
+	switch(spl2.length){
+	case 1: // No time variation
+		emb.value = Number(spl[1]);	
+		if(isNaN(emb.value)) return "'"+spl[1]+"' is not a number";
+		break;
+		
+	case 2:
+		{
+			emb.time_dep = true;
+			let value = spl[1].split(",");
+			let kt = emb.knots;
+			if(value.length != kt.length){
+				return "The number of values and knot times should be the same"; 
+			}
+			
+			for(let i = 0; i < value.length; i++){
+				if(isNaN(value[i])) return "Value '"+value[i]+"' must be a number";
+				value[i] = Number(value[i]);
+			}
+			
+			emb.value = value;
+		}
+		break;
+	}
+	
+	if(spl.length == 3){ // Sets the prior
+		let pri = convert_text_to_prior(spl[2],prior_pos);
+		if(pri.err == true) return pri.msg
+		emb.prior = pri;
+	}
+	
+	return emb;
+}
+
+
+/// Checks for embedded parameters
+function check_embedded(i,lin2,eqn)
+{
+	if(i+1 < lin2.length && lin2.substr(i,2) =="〈〈"){   // Embedded parameters
+		let ist = i;
+		while(i < lin2.length && lin2.substr(i,1) != "〉") i++;
+	
+		if(i+1 >= lin2.length && lin2.substr(i,1) != "〉〉"){
+			eqn.warn.push({te:"The embedded expression must be terminated by '〉〉'", cur:ist, len:i-ist});
+		}
+	
+		let cont = lin2.substr(ist+2,i-(ist+2));
+		let emb = text_to_embedded(cont);
+		if(typeof(emb) == "string") eqn.warn.push({te:emb, cur:ist+2, len:i-(ist+2)});
+		else eqn.embedded.push(emb);
+		
+		i += 2;
+	}
+	
+	return i;
 }
 
 			

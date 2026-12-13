@@ -180,6 +180,8 @@ void State::load_samp(const PV &param_value, const Sample &samp)
 {
 	param_val = param_value;
 	
+	if(trans_tree_on) remove_trans_tree();
+		
 	const auto &ind_key = model.ind_key_store[samp.ind_key_ref];
 	
 	for(auto p = 0u; p < model.species.size(); p++){
@@ -2836,7 +2838,13 @@ void State::pop_restore()
 		}
 	}
 	
-	if(k != kmax) emsg("store problem");
+	if(k != kmax){
+		stringstream ss;
+		ss << "store problem " << k << " " << kmax << " values:";
+		for(auto st : store) ss << st << ",";
+		add_alg_warn(ss.str());
+		//emsg("store problem");
+	}
 	popcomb_store.clear();
 }
 

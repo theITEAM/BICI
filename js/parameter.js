@@ -346,6 +346,10 @@ function generate_parameter_list()
 			mess = "For threshold on a dynamic parameter";
 			break;
 			
+		case "frac_obs_eqn":
+			mess = "For observed fraction equation";
+			break;
+			
 		case "dynamic_eqn":
 			mess = "For equation on a dynamic parameter";
 			break;
@@ -2614,6 +2618,8 @@ function find_equation_list()
 						}
 		
 						add_equation_to_list(eqn_list,so.spec.Sp_eqn,eqn_info);
+						
+						add_equation_to_list(eqn_list,so.frac_obs_eqn,eqn_info);
 					}
 					break;
 				}

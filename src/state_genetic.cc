@@ -101,7 +101,9 @@ TransTreeChange State::update_tree(unsigned int p, unsigned int i, vector <Event
 					
 				if(testing){
 					auto prob = prob_infection_source(ev,p);
-					if(dif(prob,probif,dif_thresh)){
+					if(dif(prob,probif,SMALL)){	
+						//prob_infection_source_print(ev,p);
+						//sample_infection_source_print(ev,p);
 						emsg("Source sampler problem here"); 
 					}
 				}
@@ -293,7 +295,7 @@ bool State::trg_contains_outside(unsigned int p, unsigned int tr_gl) const
 
 /// Samples the infection source for a new infection 
 double State::sample_infection_source(Event &ev, unsigned int p) const
-{
+{	
 	auto probif = 0.0;
 	
 	auto &iif = ev.ind_inf_from;
@@ -474,6 +476,189 @@ double State::prob_infection_source(const Event &ev, unsigned int p) const
 	return probfi;
 }
 	
+
+/// Samples the infection source for a new infection 
+double State::sample_infection_source_print(Event &ev, unsigned int p) const
+{	
+	auto probif = 0.0;
+	
+	auto &iif = ev.ind_inf_from;
+		
+	if(ev.type == ENTER_EV){
+		if(false){
+			cout << "ENTER INF <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<" << endl;
+		}
+		iif.p = ENTER_INF; 
+		iif.i = UNSET;
+		iif.pref = UNSET;
+		iif.po = UNSET;
+		iif.w = UNSET;
+	}
+	else{
+		const auto &sp = model.species[p];
+		auto ti = get_ti(ev.tdiv);
+		
+		const auto &tra = sp.tra_gl[ev.tr_gl];
+		
+		if(tra.infection.type != TRANS_INFECTION) emsg("Should be transition");
+		
+		const auto &me = sp.markov_eqn[tra.markov_eqn_ref];
+
+		const auto &eq = model.eqn[me.eqn_ref];
+			
+		const auto &lin = eq.lin;
+			
+		if(!lin.on) emsg("Linearisation should be on");
+			
+		// First selects if infection comes from outside or from which population
+			
+		auto Npop = eq.pop_ref.size();
+			
+		auto j = UNSET;
+			
+		if(lin.multi_source){        // Samples from available sources (either populations of from outside)		
+			auto ss = eq.setup_source_sampler(ti,popnum_t[ti],param_val,popcombw_value);	
+			j = ss.sample_inf_source();
+			if(j == UNSET) return UNSET;
+			
+			probif += ss.prob_inf_source(j);
+		}
+		else{
+			if(testing){
+				if(Npop > 1) emsg("Npop wrong");
+				if(Npop == 1 && lin.no_pop_precalc.type != ZERO) emsg("Npop wrong");
+			}
+			j = 0;
+		}
+	
+		if(j == Npop){
+			if(false){
+				cout << "OUTSIDE <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<" << endl;
+			}
+			iif.p = OUTSIDE_INF; 
+			iif.i = UNSET;
+			iif.pref = UNSET;
+			iif.po = UNSET;
+			iif.w = 1;
+		}
+		else{
+			auto pr = eq.pop_ref[j];
+			const auto &pop = model.pop[pr];
+
+			const auto &pi = popnum_ind[ti][pr];
+			
+			auto si = pi.size();
+			if(si == 0) return UNSET;
+			
+			if(pop.ind_variation){ // Samples in proportion to weight
+				auto sum = 0.0;
+				vector <double> sum_st(si);
+				for(auto k = 0u; k < si; k++){
+					sum += pi[k].w;
+					sum_st[k] = sum;
+				}
+				auto z = ran()*sum;
+				auto k = 0u; while(k < si && z > sum_st[k]) k++;
+				if(k == si) emsg("Problem sampling");
+				
+				const auto &pi_sel = pi[k];
+				
+				probif += log(pi_sel.w/sum);
+				iif.i = pi_sel.i;
+				iif.w = pi_sel.w;
+			}
+			else{
+				probif += log(1.0/si);
+				const auto &pi_sel = pi[(unsigned int)(ran()*si)];
+				
+				iif.i = pi_sel.i;
+				iif.w = pi_sel.w;
+			}
+		
+			iif.p = pop.p;
+			
+			iif.pref = j;
+			iif.po = pr;
+		}
+	}
+	
+	return probif;
+}
+
+
+/// The probability of an infection source
+double State::prob_infection_source_print(const Event &ev, unsigned int p) const
+{
+	if(ev.type == ENTER_EV) return 0;
+		
+	const auto &sp = model.species[p];
+	const auto &ssp = species[p];
+	
+	auto ti = get_ti(ev.tdiv);
+	auto &iif = ev.ind_inf_from;
+
+	const auto &tra = sp.tra_gl[ev.tr_gl];
+	if(tra.infection.type != TRANS_INFECTION) emsg("Should be transition");
+	
+	auto m = tra.markov_eqn_ref;
+	const auto &me = sp.markov_eqn[m];
+	const auto &mev = ssp.markov_eqn_vari[m];
+	
+	const auto &eq = model.eqn[me.eqn_ref];
+		
+	const auto &precalc = param_val.precalc;
+	
+	const auto &lin = eq.lin;
+	
+	auto dt = model.details.dt;
+	
+	if(!lin.on) emsg("Linearisation should be on");
+		
+	// First selects if infection comes from outside or from which population
+		
+	auto probfi = 0.0;
+	
+	auto pref = iif.pref;
+	
+	//const auto &precalc = param_val.precalc;
+	
+	if(lin.multi_source){        // Prop from available sources (either populations or outside)		
+		auto value = mev.value_t[ti];
+		if(value < TINY) probfi -= LARGE;
+		else{		
+			double val;
+			if(pref == UNSET) val = dt*eq.calculate_no_pop(ti,precalc);
+			else{
+				auto pr = eq.pop_ref[pref];
+				val = popnum_t[ti][pr]*dt*eq.calculate_pop_grad(pref,ti,popcombw_value,precalc);
+			}
+			probfi += log(val/value);
+		}
+	}
+
+	if(pref != UNSET){
+		auto pr = eq.pop_ref[pref];
+		const auto &pop = model.pop[pr];
+
+		const auto &pi = popnum_ind[ti][pr];
+		
+		auto si = pi.size();
+		if(si == 0){
+			return 0;
+			//emsg("Cannot find infector2"); LOOK AT
+		}
+		
+		if(pop.ind_variation){
+			auto sum = 0.0; for(auto k = 0u; k < si; k++) sum += pi[k].w;
+			probfi += log(iif.w/sum);
+		}
+		else{
+			probfi += log(1.0/si);
+		}
+	}
+	
+	return probfi;
+}
 	
 /// Passes down the tree until a certain time
 NodeRef State::pass_down(const NodeRef &nref, double t, double &probif) const
@@ -2048,7 +2233,7 @@ void State::add_ind_inf_change(unsigned int p_ev, unsigned int i_ev, unsigned in
 
 	auto inffac = 1.0; if(me.ind_variation) inffac = ssp.get_indfac(indd,me);
 		
-	if(true){ // TURN OFF
+	if(false){ // TURN OFF
 		const auto &inf_c_bef = model.inf_cause[p_ev][tr_gl][iif_bef.p][c_bef];
 		if(inf_c_bef.pref != iif_bef.pref) emsg("pref not agree");
 		if(inf_c_bef.po != iif_bef.po) emsg("po not agree");

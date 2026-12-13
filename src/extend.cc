@@ -68,7 +68,7 @@ void Extend::run()
 			const auto &samp = model.sample[s];	
 			if(samp.num >= burn){
 				auto param_val = model.post_param(samp);
-				
+			
 				state.load_samp(param_val,samp);
 
 				if(first_samp == UNSET) first_samp = samp.num;

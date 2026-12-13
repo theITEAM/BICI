@@ -81,7 +81,7 @@ void Input::check_initial_pop_error(bool end)
 /// Before adding a data source check that everything is correct
 void Input::data_source_check_error(const DataSource &ds)
 {
-	if(model.mode == DATA_DEL) return;
+	//if(model.mode == DATA_DEL) return;
 	
 	const auto &tab = ds.table;
 

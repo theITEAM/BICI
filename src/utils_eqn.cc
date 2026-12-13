@@ -83,10 +83,17 @@ string check_valid_name(string name, string type)
 					break;
 				}
 			} 
+			
+			/*
+			if(name.substr(j,2) == "×"){
+				return "In "+type+" name '"+name+"' the character '×' is not expected";
+			}
+			*/
 		}
 		
 		if(done == false){
 			auto ch = name.substr(j,1);
+	
 			if(includes(chnotallowed,ch) || (type != "population" && includes(name_notallow,ch))){
 				if(ch == "_") ch = "underscore";
 				return "In "+type+" name '"+name+"' the character '"+ch+"' is not expected";
@@ -314,7 +321,7 @@ string basic_equation_check(string &te, EqnType eqn_type)
 				if(i != ist){
 					auto name = te.substr(ist,i-ist);
 					emg = check_valid_name(name,"parameter"); if(emg != "") return emg;
-					
+				
 					te = te.substr(0,ist)+"%"+name+"$"+te.substr(i);
 				}
 			

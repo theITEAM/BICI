@@ -1323,14 +1323,14 @@ void Chain::add_parameter_prop(const vector <unsigned int> &vec, bool log_trans)
 			if(vec.size() != 1) emsg("Cannot update more than one bernoulli");
 			pp2.type = MBP_BERNOULLI_PROP;
 			pp2.name = "MBP BERNOULLI "+pp2.name;
-			
-			proposal.push_back(pp2);
 		}
 		else{
 			pp2.type = MBP_PROP; if(log_trans) pp2.type = LOG_MBP_PROP;
 			pp2.name = "MBP "+pp2.name;
-			proposal.push_back(pp2);
 		}
+		
+		pp2.set_prop_prob_value();
+		proposal.push_back(pp2);
 	}
 }
 

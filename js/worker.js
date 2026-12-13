@@ -437,7 +437,8 @@ function process(e)
 		
 	case "Copy simulated":
 		copy_simulated_data();
-		post({ species:strip_heavy(model.species), inf_details:model.inf_details});
+		update_model(20,100);
+		post({ ret_mod:true});
 		break;
 		
 	case "Rename Species":

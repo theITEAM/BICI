@@ -42,7 +42,7 @@ bool com_op = false;                                 // Set to true for command 
 #include "lzw.hh"
 #include "sim_study.hh"
 
-vector <BICITag> get_tags(vector <string> &sec, Operation &mode, ExtFactor &ext_factor, string &file, vector <string> &data_sim_lines, string &spec_file, bool &no_question, bool &test);
+vector <BICITag> get_tags(vector <string> &sec, Operation &mode, ExtFactor &ext_factor, string &file, vector <string> &data_sim_lines, bool &no_question, bool &test);
 
 int main(int argc, char** argv)
 {		
@@ -84,64 +84,17 @@ int main(int argc, char** argv)
 	vector <string> data_sim_lines;
 	auto no_question = false;
 	auto test = false;
-	string spec_file;
-	
-	auto tags = get_tags(sec,mode,ext_factor,file,data_sim_lines,spec_file,no_question,test);
+
+	auto tags = get_tags(sec,mode,ext_factor,file,data_sim_lines,no_question,test);
 	
 	print_diag("start model");
-	
-	switch(mode){
-	case TORNADO_SETUP:
-		{
-			SimStudy sim_study;
-			sim_study.tornado_setup(spec_file,ext_factor,file,argc,argv);
-		}
-		return 0;
-		
-	case TORNADO_RESULT:
-		{
-			SimStudy sim_study;
-			sim_study.tornado_result(spec_file,ext_factor,no_question,file,argc,argv);
-		}
-		return 0;
-		
-	case SCAN_SETUP:
-		{
-			SimStudy sim_study;
-			sim_study.scan_setup(spec_file,ext_factor,file,argc,argv);
-		}
-		return 0;
-		
-	case SCAN_RESULT:
-		{
-			SimStudy sim_study;
-			sim_study.scan_result(SCAN_PLOT,spec_file,ext_factor,no_question,file,argc,argv);
-		}
-		return 0;
-	
-	case SCAN2D_SETUP:
-		{
-			SimStudy sim_study;
-			sim_study.scan2d_setup(spec_file,ext_factor,file,argc,argv);
-		}
-		return 0;
-		
-	case SCAN2D_RESULT:
-		{
-			SimStudy sim_study;
-			sim_study.scan_result(SCAN2D_PLOT,spec_file,ext_factor,no_question,file,argc,argv);
-		}
-		return 0;
-	
-	
-	default: break;
-	}
 	
 	Model model(mode,ext_factor,no_question);     // Used to store the model structure 
 	
 	model.samp_type = ALL_SAMP;
 	
 	auto output_file = file;
+	string spec_file;
 	
 	for(const auto &tag : tags){
 		switch(tag.type){
@@ -152,6 +105,7 @@ int main(int argc, char** argv)
 			sim_sel = tag.value; 
 			break;  
 		case OP: output_file = tag.te; break;
+		case SPEC_FILE: spec_file = tag.te; break;
 		case SAMP_TYPE:
 			switch(tag.value){
 			case 0: model.samp_type = LOCAL_SAMP; break;
@@ -162,6 +116,24 @@ int main(int argc, char** argv)
 			break;
 		case TAG_UNSET: alert_input("Tag must be set"); break; 
 		}
+	}
+	
+	switch(mode){
+	case SIM_STUDY_SETUP:
+		{
+			SimStudy sim_study;
+			sim_study.setup(spec_file,ext_factor,file,argc,argv);
+		}
+		return 0;
+		
+	case SIM_STUDY_RESULT:
+		{
+			SimStudy sim_study;
+			sim_study.result(spec_file,ext_factor,no_question,file,argc,argv);
+		}
+		return 0;
+		
+	default: break;
 	}
 	
 	if(true){
@@ -266,6 +238,7 @@ int main(int argc, char** argv)
 			for(const auto &va : data_sim_lines){
 				data_sim.run(va,sim_sel,replace_data);
 			}
+			data_sim.add_param_val_prior();
 			data_sim.check_replace(replace_data);
 		}
 		break;
@@ -309,9 +282,7 @@ int main(int argc, char** argv)
 		}
 		break;
 		
-	case TORNADO_RESULT: case TORNADO_SETUP: 
-	case SCAN_RESULT: case SCAN_SETUP: 
-	case SCAN2D_RESULT: case SCAN2D_SETUP: 
+	case SIM_STUDY_RESULT: case SIM_STUDY_SETUP: 
 		emsg("Should not be here");
 		break;
 
@@ -319,7 +290,7 @@ int main(int argc, char** argv)
 		alert_input("The mode is unset");
 		break;
 	}
-	
+
 	if(model.mode != DATA_SHOW){	
 		auto total_cpu = clock()-total_time;
 	
@@ -344,7 +315,7 @@ int main(int argc, char** argv)
 
 
 /// Gets values for tags when BICI is run
-vector <BICITag> get_tags(vector <string> &sec, Operation &mode, ExtFactor &ext_factor, string &file, vector <string> &data_sim_lines, string &spec_file, bool &no_question, bool &test)
+vector <BICITag> get_tags(vector <string> &sec, Operation &mode, ExtFactor &ext_factor, string &file, vector <string> &data_sim_lines, bool &no_question, bool &test)
 {
 	vector <BICITag> tags;
 	
@@ -377,6 +348,11 @@ vector <BICITag> get_tags(vector <string> &sec, Operation &mode, ExtFactor &ext_
 					if(spl[0] == "seed"){
 						tag.type = SEED;
 						tag.value = number(spl[1])+1;
+					}
+					
+					if(spl[0] == "spec"){
+						tag.type = SPEC_FILE;
+						tag.te = spl[1];
 					}
 					
 					if(spl[0] == "op" || spl[0] == "output"){
@@ -484,22 +460,8 @@ vector <BICITag> get_tags(vector <string> &sec, Operation &mode, ExtFactor &ext_
 			}
 		}
 		
-		if(te == "tornado" || te == "tornado-res" || te == "scan" || te == "scan-res" || te == "scan2d" || te == "scan2d-res"){
-			if(te == "tornado") mode_new = TORNADO_SETUP;
-			if(te == "tornado-res") mode_new = TORNADO_RESULT;
-			if(te == "scan") mode_new = SCAN_SETUP;
-			if(te == "scan-res") mode_new = SCAN_RESULT;
-			if(te == "scan2d") mode_new = SCAN2D_SETUP;
-			if(te == "scan2d-res") mode_new = SCAN2D_RESULT;
-			
-			if(i+1 == N) alert_input("There must be a file declaration after '"+te+"' that specifies the data.");
-			else{
-				if(i+2 != N) alert_input("There must only be a file declaration after '"+te+"' that specifies the data.");
-			
-				i++;
-				spec_file = sec[i];
-			}
-		}
+		if(te == "sim-study") mode_new = SIM_STUDY_SETUP;
+		if(te == "sim-study-res") mode_new = SIM_STUDY_RESULT;
 			
 		if(te == "compress" || te == "comp"){
 			mode_new = COMPRESS;

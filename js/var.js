@@ -27,6 +27,8 @@ let inter=                                         // Dynamic variables related 
 	report_res:{te:"Normal", no_close:true,             // Resolution for report
 	pos:[{te:"Normal", no_close:true},{te:"High", no_close:true}]},
 	
+	scan_view:{te:"2d plot", pos:[{te:"2d plot"},{te:"x-cut"},{te:"y-cut"},{te:"x-cut select"},{te:"y-cut select"}]},
+	
 	mx:undefined,                                    // Position of the mouse
 	my:undefined,
 	

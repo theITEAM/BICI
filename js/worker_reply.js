@@ -180,10 +180,7 @@ worker.onmessage = function (e)
 			break;
 			
 		case "Copy simulated":
-			model.inf_details = ans.inf_details;
-			model.species = ans.species;
 			change_page({pa:"Inference", su:"Data", susu:model.get_p()});
-			update_param();
 			break;
 			
 		case "Data Source":	

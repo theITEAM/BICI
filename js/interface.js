@@ -184,12 +184,6 @@ function key_press(e)
 	if(false) error(e.keyCode+" code");
 
 	let code = e.keyCode;	
-
-	if(code == 9){
-		inter.report_radio = { value:"Inference"};
-		//inter.report_radio = { value:"Simulation"};
-		report();   
-	}
 	
 	if(code == 27 && get_report()){ // Cancel report
 		restore_page();
@@ -2146,11 +2140,18 @@ function cursor_paste(paste)
 		let cur = inter.cursor;
 		if(cur.i == undefined) return;
 
+		let box_type = inter.layer[cur.l].name;
+	
+		if(box_type == "Input"){
+			paste = paste.replace(/\n/g,"");
+			paste = paste.replace(/\r/g,"");
+		}
+		
 		let i = 0; 
 		while(i < paste.length){
 			let ch = paste.charCodeAt(i);
 			if(ch == 13 || ch == 10){
-				if(inter.layer[cur.l].name == "TextBox"){
+				if(box_type == "TextBox"){
 					paste = paste.substr(0,i)+"\n"+paste.substr(i+1);
 				}
 			}

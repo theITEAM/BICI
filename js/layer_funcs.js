@@ -162,6 +162,7 @@ function add_layer(na,x,y,dx,dy,op)
 		break;
 	case "EquationAddQuantity": opnew.style = "White"; wid = scroll_width*0.8; break;
 	case "BubbleScrollable": opnew.style = "Bubble"; wid = scroll_width*0.8; break;
+	case "BubbleScrollable2": opnew.style = "Bubble"; wid = scroll_width*0.8; break;
 	case "Menu": opnew.style = "White"; wid = scroll_width*0.8; opnew.position = "left"; break;
 	case "RightBotMenu": case "RightMidMenu": opnew.style = "TextBox"; wid = scroll_width*0.8; break;
 	case "DropdownOptions": opnew.style = "TextBox"; wid = scroll_width*0.8; break;
@@ -197,7 +198,7 @@ function add_layer(na,x,y,dx,dy,op)
 	default:
 		let box = get_but_box(lay.but);
 
-		if((lay.name == "BubbleScrollable" && box.ymax > lay.dy-0.7) || box.ymax > lay.dy+0.05){
+		if(((lay.name == "BubbleScrollable" || lay.name == "BubbleScrollable2") && box.ymax > lay.dy-0.7) || box.ymax > lay.dy+0.05){
 			lay.y_scroll = true;
 			if(opnew.position == "right") lay.inner_dx -= wid;
 			lay.initialise_buttons();
@@ -1397,7 +1398,7 @@ function copy_back_to_source2(tbs)
 	case "seq_var": update(edit_source.spec.seq_var_eqn,te); break;
 	case "snp_root": edit_source.spec.snp_root = te; break;
 	case "num_basep": edit_source.numbp = Number(te); break;
-	case "frac_obs": edit_source.frac_obs = Number(te); break;
+	case "frac_obs_eqn": update(edit_source.frac_obs_eqn,te); break;
 	case "param_val":	
 		{
 			let par = model.param[so.val];
@@ -1515,6 +1516,7 @@ function copy_back_to_source2(tbs)
 	case "fixed_time": inter.bubble.fixed_time = Number(te); break;
 	case "const_column": inter.bubble.const_column = te; break;
 	case "time_gen": edit_source.time_gen = te; break;
+	case "time_gen2": edit_source.time_gen2 = te; break;
 	case "time_step": edit_source.time_step = te; break;
 	case "alpha_val": inter.bubble.alpha_val = te; break;
 	case "BF_val": inter.bubble.BF_val = te; break;
@@ -1880,8 +1882,7 @@ function check_error_textbox2(tbs)
 				break;
 				
 			case "Se": case "Sp":
-				//if(sim_options()) warn = check_zeroone(te);
-				//else warn = check_param_or_number(te,"zeroone");
+				if(!isNaN(te)) warn = check_zeroone(te);
 				break;
 			
 			case "time_gap":
@@ -1889,8 +1890,7 @@ function check_error_textbox2(tbs)
 				break;
 			
 			case "mut_rate": case "seq_var":
-				//if(sim_options()) warn = check_posnumber(te);
-				//else warn = check_param_or_number(te,"pos");
+				if(!isNaN(te)) warn = check_zeroone(te);
 				break;
 			
 			case "snp_root": 
@@ -1900,8 +1900,10 @@ function check_error_textbox2(tbs)
 				warn = check_posinteger(te);
 				break;
 			
-			case "frac_obs":
-				warn = check_zeroone(te);
+			case "frac_obs_eqn":
+				if(!isNaN(te)){
+					warn = check_zeroone(te);
+				}
 				break;
 			
 			case "pos_result": case "neg_result":
@@ -2165,6 +2167,11 @@ function check_error_textbox2(tbs)
 				break;
 			
 			case "time_gen":
+				if(isNaN(te)) warn = "Must be a number";
+				if(Number(te) <= 0) warn = "Must be positive";
+				break;
+				
+			case "time_gen2":
 				warn = check_times(te);	
 				break;
 			
@@ -2256,6 +2263,8 @@ function check_error_textbox2(tbs)
 			set_mode_range(eqn);
 	
 			extract_equation_properties(eqn);
+			
+			add_gen_data_warn(eqn);
 	
 			if(eqn.warn.length > 0) warn = eqn.warn[0].te;
 			else{

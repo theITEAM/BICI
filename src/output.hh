@@ -67,6 +67,7 @@ class Output                               // Stores information about the data
 		void update_ie_average(vector < vector < vector <Average> > > &ie_average, const vector <Particle> &part) const;
 		bool genetic_not_converged(const vector <Particle> &part) const;
 		void create_sim_study(string file, string content);
+		void print_lines_raw(string file, ofstream &fout) const;
 		void end(string file, unsigned int total_cpu);
 		vector <Particle> get_part_chain(unsigned int chain, vector <Particle> &part) const;
 		void clear_part(Particle &pa) const;
@@ -109,7 +110,7 @@ class Output                               // Stores information about the data
 		string generation_average(string head, string content) const;
 		string get_tag_value(const TagRange &tag) const;
 		TagRange get_next_tag(unsigned int i, string tag) const;
-		string create_filename(string root) const;
+		string create_filename(string root);
 		
 		vector <LinesRaw> lines_raw;    
 	

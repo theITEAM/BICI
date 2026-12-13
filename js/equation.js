@@ -731,6 +731,7 @@ function start_equation(te,eqn,origin_source,i)
 		else j++;
 	}
 
+	//inter.textbox_store.push({ref: "equation", source: {type:"equation"}, te:te, eqn:eqn, store_text:[]});	
 	inter.textbox_store.push({ref: "equation", source: {type:"equation"}, te:te, eqn:eqn, store_text:[]});	
 	
 	generate_screen();
@@ -1068,28 +1069,21 @@ function equation_done()
 	else te = sto.te;
 	
 	let eqn = sto.eqn;
-	
+
+	let te_store = eqn.te;
 	eqn.te = te;
 	extract_equation_properties(eqn);
 
-	// Looks for warnings associated with calculating equations for simulating data
-	if(eqn.warn.length == 0 && subtab_name() == "Generate Data"){  
-		switch(eqn.type){
-		case "trans_prob": case "comp_prob":
-			{
-				let eq_calc = setup_eqn(te);
-				if(eq_calc.err){ 
-					eqn.warn.push({te:eq_calc.msg, cur:0, len:0});
-				}
-			}
-			break;
-		}
-	}
-	
+	add_gen_data_warn(eqn);
+
 	if(eqn.warn.length > 0){
 		inter.equation.warning = eqn.warn[0];
+		eqn.te = te_store;
+		extract_equation_properties(eqn);
 		return;
 	}
+	
+	//sto.eqn = eqn;
 	
 	turn_off_cursor();
 	
@@ -1128,6 +1122,31 @@ function equation_done()
 }
 
 
+/// Looks for warnings associated with calculating equations for simulating data
+function add_gen_data_warn(eqn)
+{
+	if(eqn.warn.length == 0){
+		if(subtab_name() == "Generate Data"){  
+			switch(eqn.type){
+			case "trans_prob": case "comp_prob": case "Sp": case "Se":
+				{
+					let eq_calc = setup_eqn(eqn.te);
+					if(eq_calc.err){ 
+						eqn.warn.push({te:eq_calc.msg, cur:0, len:0});
+					}
+				}
+				break;
+			}
+		}
+		else{
+			if(eqn.embedded.length > 0){
+				eqn.warn.push({te:"Embedded parameters can only be used when generating data.", cur:0, len:0});
+			}
+		}
+	}
+}
+
+	
 /// Sets the mode and range for the equation
 function set_mode_range(eqn)
 {

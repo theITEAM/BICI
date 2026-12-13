@@ -7,6 +7,7 @@
 // 62667 lines of code (17/09/25)
 // 67000 lines of code (25/02/26)
 // 71740 lines of code (01/07/26)
+// 101325 lines of code (11/12/26)
 
 let bici_version = "v0.95";                       // Sets the BICI version
 
@@ -16,7 +17,7 @@ let ver="windows";                                // Determines platform
 
 let mac_temp_dir = "/tmp/BICI_files/";
 
-let win_linux = false;//true;                            // When working on win running linux 
+let win_linux = false;                            // When working on win running linux 
 
 const try_on = true;                              // Deterimines if try/catch is on (true)   
 const turn_off_random_seed = false;               // Used in testing (false)
@@ -145,6 +146,7 @@ const eqn_types = [
 {name:"Sp", mode:"param time", range:"zeroone", obs_model:true},
 {name:"SeTC", mode:"param time", range:"zeroone", obs_model:true},
 {name:"SpTC", mode:"param time", range:"zeroone", obs_model:true},
+{name:"frac_obs_eqn", mode:"param time", range:"zeroone", obs_model:true},
 {name:"mut_rate", mode:"param only", range:"pos", obs_model:true},
 {name:"seq_var", mode:"param only", range:"pos", obs_model:true},
 {name:"comp_prob", mode:"param time", range:"zeroone", obs_model:true},
@@ -333,7 +335,9 @@ const convert = [
 		{command:"pop-trans-data", type:"Pop. Trans."},	
 		{command:"param-mult", type:"Parameter Mult."},
 	];
-	
+
+const default_desc = "# Model and analysis description.";  // Default model description
+
 const data_template = [
 // Used in initial population / add / move / remove
 {type:"Init. Pop.", is_data:true, title:"Initial population", help:load_initpop_text, cols:["cl_all","init_pop"]},
@@ -455,6 +459,7 @@ const INPUT_OUTLINE_COL = LBLUE;
 const POP_COL = BLUE;
 const IE_COL = DGREEN;
 const FE_COL = DORANGE;
+const EMB_COL = ORANGE;
 const PARAM_COL = DRED;
 const SUM_COL = DPURPLE;
 

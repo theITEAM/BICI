@@ -360,6 +360,13 @@ Proposal::Proposal(PropType type_, vector <unsigned int> vec, const Model &model
 	//set_omega_check();
 	set_ieg_check_pri();
 	
+	set_prop_prob_value();
+}
+
+
+/// Sets the value for prop_prob
+void Proposal::set_prop_prob_value()
+{
 	prop_prob = set_prop_prob();
 }
 
@@ -1121,7 +1128,6 @@ void Proposal::direct_sample(State &state)
 	auto iterative = false;
 	
 	auto iter_prob = DIRECT_ITER_PROB;
-	iter_prob = 0;
 	
 	switch(type){
 	case MARKOV_RATE_DS: case MARKOV_POP_RATE_DS:
@@ -1283,7 +1289,6 @@ void Proposal::direct_sample(State &state)
 	auto al = calculate_al(like_ch,probfi-probif);
 	
 	if(pl) print_like(like_ch);
-
 	if(pl) cout << al << "al" << endl;
 	
 	if(ran() < al){ 

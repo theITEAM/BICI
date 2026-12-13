@@ -24,8 +24,10 @@ string trim_with_tab(string te);
 string remove_prime(string te);
 string remove_quote(string te);
 vector <string> split(const string &s, char delimiter, bool notrim = false);
+vector<string> split_with_bracket2(const string &s, char delimiter, char left_bra, char right_bra);
 vector <string> split_with_bracket(const string &s, char delimiter);
 vector <string> split_with_curly_bracket(const string &s, char delimiter);
+vector <string> split_with_square_bracket(const string &s, char delimiter);
 vector <string> split_basic(const string &s, char delimiter);
 
 string toLower(string st);
@@ -146,6 +148,7 @@ bool difi(const vector <unsigned int> &a, const vector <unsigned int> &b);
 bool difi(const vector < vector <unsigned int> > &a, const vector < vector <unsigned int> > &b);
 string replace(string st, string st1, string st2);
 void remove_tab(string &st);
+string exchange_terminal_times(string te);
 void remove_cr(string &st);
 bool is_percent(string val);
 string get_param_name_with_dep(const Param &par, const vector <Dependency> &dep, unsigned int index);
@@ -164,6 +167,7 @@ int floor_int(double val);
 vector <int> round_int(const vector <double> &val);
 string cpu_percent(long time, long total_time);
 string tstr(double value, unsigned int dig=UNSET);
+string tstr_not_scientific(double value, unsigned int dig=UNSET);
 unsigned int core();
 unsigned int num_core();
 bool op();
@@ -245,6 +249,7 @@ double log_thresh(double val);
 void print_random(string te);
 void check_open(ofstream &fout, string file);
 Table load_table_simp(const string file);
+string get_time_stamp();
 				
 // In utils_eqn.cc
 EquationInfo add_equation_info(string _te, EqnType _type, unsigned int _p = UNSET, unsigned int _cl = UNSET);

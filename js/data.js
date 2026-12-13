@@ -537,7 +537,7 @@ function add_data_buts(lay,siminf)
 		}
 	}
 
-	//data_ty = "Individual"; prr("Enfore data type");
+	//data_ty = "Individual"; prr("Enforce data type");
 
 	switch(data_ty){
 	case "Dynamic Int.":
@@ -1584,7 +1584,15 @@ function add_source_description(so)
 					
 			desc = spec.cl_drop.te+" "+sen+" Sp:"+spec.Sp_eqn.te;
 			
-			if(so.type == "Test-and-cull");// desc += " (gap="+spec.time_gap+")";
+			if(so.type == "Test-and-cull"){
+				desc += " (";
+				let fl = false;
+				let frac = so.frac_obs_eqn.te;
+				if(frac != "1"){ desc += "f="+frac+" "; fl = true;}
+				if(fl) desc += ", ";				
+				desc += "Δt="+so.time_gen;
+				desc += ", gap="+spec.time_gap+")";
+			}
 			else num = so.table.nrow;
 		}
 		break;

@@ -1031,14 +1031,18 @@ double Proposal::set_prop_prob()
 		}
 	
 	case DIRECT_SAMPLE_PROP: return 0.5;
-	
-	case PARAM_PROP: case LOG_PARAM_PROP: 
+	 
 	case MBP_PROP: case LOG_MBP_PROP: 
+	case MBP_BERNOULLI_PROP: 
 	case DET_PARAM_PROP: case DET_LOG_PARAM_PROP: 
+		if(param_list.size() > 1) return 1; // Highly correlated variables are sampled more often
+		return 0.5;
+	
+	case PARAM_PROP: case LOG_PARAM_PROP:
 		{
 			if(param_list.size() > 1) return 1; // Highly correlated variables are sampled more often
 			const auto &pv = model.param_vec[param_list[0]];
-			if(pv.direct_sample_ref != UNSET)  return 0.1;
+			if(pv.direct_sample_ref != UNSET) return 0.1;
 			if(pv.strictly_positive) return 0.25; 
 		}
 		return 0.5;

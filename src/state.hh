@@ -173,6 +173,8 @@ class State                                // Stores information about the state
 		bool set_iif(unsigned int p, unsigned int i, unsigned int e, IndInfFrom &iif, double t, const Event &ev, const Species &sp) const;
 		bool trg_contains_outside(unsigned int p, unsigned int tr_gl) const;
 		double prob_infection_source(const Event &ev, unsigned int p) const;
+		double sample_infection_source_print(Event &ev, unsigned int p) const;
+		double prob_infection_source_print(const Event &ev, unsigned int p) const;
 		NodeRef pass_down(const NodeRef &nr, double t, double &probif) const;
 		NodeRef pass_up(const NodeRef &nr, double t, double &probfi) const;
 		InfNodeAlter get_inf_node_alteration(unsigned int p, unsigned int i,unsigned int n, const vector <Event> &ev_new, unsigned int e) const;

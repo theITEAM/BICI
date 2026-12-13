@@ -90,7 +90,7 @@ Equation::Equation(EquationInfo &eqi, unsigned int tif, const vector <SpeciesSim
 	if(eqi.type == DEFINE_EQN) return;  
 	
 	if(timer_on) timer[1] -= clock();
-	
+
 	auto op = extract_operations();                  // Extracts the operations in the 	expression
 	if(warn != "") return;
 	
@@ -134,7 +134,7 @@ Equation::Equation(EquationInfo &eqi, unsigned int tif, const vector <SpeciesSim
 	if(timer_on) timer[5] -= clock();
 	simplify_operations(op);                         // Simplifies based on numerical 
 	if(timer_on) timer[5] += clock();
-
+	
 	//if(type == DERIVE_EQN){cout << "simp2" ~<< endl; print_operations(op);}
 	
 	if(timer_on) timer[6] -= clock();

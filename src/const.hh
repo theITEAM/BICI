@@ -1,5 +1,16 @@
 ﻿/// Stores constant values used and enumerated types
 
+// 45541 lines of code (15/11/24)
+// 51000 lines of code (18/12/24)
+// 56000 lines of code (16/05/25)
+// 65634 lines of code (17/09/25)
+// 81002 lines of code (25/02/26)
+// 87660 lines of code (01/07/26)
+// 103942 lines of code (11/12/26)
+
+
+// 307 lines per day
+
 #pragma once
 
 #include <string>
@@ -50,7 +61,7 @@ const bool simplify_eqn = true;                      // Simplifies equations (to
 /************************** Enumerated values ******************************/
 
 // Information from tags when BICI is run
-enum TagType { CORE, OP, SAMP_TYPE, SEED, SIM_SEL, TAG_UNSET };
+enum TagType { CORE, OP, SAMP_TYPE, SEED, SIM_SEL, SPEC_FILE, TAG_UNSET };
 
 
 // Different types of algorithm for simulation / inference
@@ -60,7 +71,7 @@ enum Algorithm { GILLESPIE, TAU, DA_MCMC, PAS_MCMC, MFA_ALG, ABC_ALG, ABC_SMC_AL
 enum FeatureType { POLYGON, MULTI_POLYGON, NO_FEATURE };
 
 // Different types of equation
-enum EqnType { SE, SP, THRESH, SE_TEST_AND_CULL, SP_TEST_AND_CULL, COMP_PROB, TRANS_PROB, BP, SOURCE_RATE, SOURCE_MEAN, TRANS_RATE, TRANS_MEAN, TRANS_NM_RATE, TRANS_NM_MEAN, TRANS_SHAPE, TRANS_SCALE, TRANS_CV, REPARAM, REPARAM_EQN, DIST, DERIVE_PARAM, DERIVE_EQN, DEFINE_EQN, SEQ_VAR, CONST_EQN, MUT_RATE, MODEL_CALC };
+enum EqnType { SE, SP, THRESH, SE_TEST_AND_CULL, SP_TEST_AND_CULL, FRAC_TEST_AND_CULL, COMP_PROB, TRANS_PROB, BP, SOURCE_RATE, SOURCE_MEAN, TRANS_RATE, TRANS_MEAN, TRANS_NM_RATE, TRANS_NM_MEAN, TRANS_SHAPE, TRANS_SCALE, TRANS_CV, REPARAM, REPARAM_EQN, DIST, DERIVE_PARAM, DERIVE_EQN, DEFINE_EQN, SEQ_VAR, CONST_EQN, MUT_RATE, MODEL_CALC };
 
 // Differetn restrictions placeed on equarions
 enum EqnMode { PARAM_ONLY, PARAM_WITH_DEP, ALL, DERIVE_PARAM_MODE, DERIVE_MODE };
@@ -90,7 +101,7 @@ enum IndFacRateType { IND_EFF_MULT, IND_EFF_DIV, FIX_EFF_MULT, FIX_EFF_DIV };
 enum TransVariety { NORMAL, SOURCE_TRANS, SINK_TRANS };
 
 // Different modes of operation
-enum Operation { SIM, INF, PPC, EXT, DATA_SIM, DATA_SHOW, DATA_DEL, DATA_CLEAR, TORNADO_SETUP, TORNADO_RESULT, SCAN_SETUP, SCAN_RESULT, SCAN2D_SETUP, SCAN2D_RESULT, COMPRESS, DECOMPRESS, MODE_UNSET };
+enum Operation { SIM, INF, PPC, EXT, DATA_SIM, DATA_SHOW, DATA_DEL, DATA_CLEAR, SIM_STUDY_SETUP, SIM_STUDY_RESULT, COMPRESS, DECOMPRESS, MODE_UNSET };
 
 // Different prior possibilities
 enum PriorPos { INVERSE_PR, UNIFORM_PR, POWER_PR, EXP_PR, NORMAL_PR, GAMMA_PR, LOG_NORMAL_PR, BETA_PR, BERNOULLI_PR, FIX_PR, DIRICHLET_PR, MDIR_PR, MVN_DEFAULT_PR, MVN_NORM_LKJ_PR, MVN_UNIFORM_LKJ_PR, MVN_INV_WISH_PR, MVN_JEF_PR, MVN_UNIFORM_PR, MVN_COR_PR, UNSET_PR };
@@ -162,7 +173,7 @@ enum ObsType { OBS_SOURCE_EV, OBS_TRANS_EV, OBS_SINK_EV, OBS_COMP_EV };
 enum ModelParam { OBS_MOD_PARAM, MOD_PARAM, MIXED_MOD_PARAM, UNSET_MOD_PARAM };
 
 // Type of simulation study plot
-enum SpecInfoType { TORNADO_PLOT, SCAN_PLOT, SCAN2D_PLOT };
+enum SpecInfoType { TORNADO_PLOT, SCAN_PLOT, SCAN2D_PLOT, UNSET_PLOT};
 
 // Different ways a parameter can affect likelihoods
 enum AffectType { SPLINE_PRIOR_AFFECT, IEG_PRIOR_AFFECT, PRIOR_AFFECT, DIST_AFFECT, EXP_FE_AFFECT, MARKOV_VALUE_AFFECT, MARKOV_LIKE_AFFECT, NM_TRANS_AFFECT, NM_TRANS_BP_AFFECT, NM_TRANS_INCOMP_AFFECT, OMEGA_AFFECT, EXP_IE_AFFECT, LIKE_IE_AFFECT, INDFAC_INT_AFFECT, MARKOV_POP_AFFECT, LIKE_OBS_IND_AFFECT, LIKE_OBS_POP_AFFECT, LIKE_OBS_POP_TRANS_AFFECT, OBS_EQN_AFFECT, LIKE_UNOBS_TRANS_AFFECT, POP_DATA_CGL_TGL_AFFECT, LIKE_INIT_COND_AFFECT, PRIOR_INIT_COND_AFFECT, LIKE_GENETIC_PROCESS_AFFECT, GENETIC_VALUE_AFFECT, LIKE_GENETIC_OBS_AFFECT, IIF_W_AFFECT, POPNUM_IND_W_AFFECT, AFFECT_MAX };
@@ -284,7 +295,7 @@ enum InfStateMode { MODE_NODE, MODE_PARAM, MODE_PHYLO, MODE_DERIVE, MODE_INITIAL
 enum LocalDir { LOCAL_FORWARD, LOCAL_REVERSE };
 
 // Sets different bound types on observation probabilities
-enum BoundType { LOWER_BOUND, LOWER_UPPER_BOUND };
+enum BoundType { LOWER_BOUND, LOWER_UPPER_BOUND, NO_BOUND };
 
 // Sets diffent distribution for displaying text
 enum DistText { NORM_TE, LOGNORM_TE, WEIBULL_TE, GAMMA_TE, BETA_TE, NEGBINO_TE, BERN_TE, EXP_RATE_TE, EXP_MEAN_TE, POIS_TE, PERIOD_TE, INVERSE_TE, UNIFORM_TE, POWER_TE};
@@ -445,6 +456,10 @@ const auto TINY = 0.00000000001;                  // Used to represent a tiny nu
 const auto VTINY = 0.00000000000001;              // Used to represent a very tiny number
 const auto VVTINY = 0.000000000000000000000001;   // Used to represent a very tiny number
 
+const auto VALUE_PARAM = -0.3345654564;           // Used to represent selected param in simulation study
+const auto VALUE_PARAM_X = -0.3345654565;         // Used to represent selected param_x in simulation study
+const auto VALUE_PARAM_Y = -0.3345654566;         // Used to represent selected param_y in simulation study
+
 const auto TRA_IND_SECTION = 20u;                 // Number of sections used in tra_ind
 const auto TRA_IND_SEC_OFFSET = 10u;              // Number of sections used in tra_ind
 const auto EFFECT_MAX = 10000000.0;               // Sets maximum value for effect
@@ -480,8 +495,8 @@ const auto UNDEF = 1000000002.0;                  // Used to represent undefined
 const auto ALMOST_ONE = 0.9999999999999;          // Almost one   
 const auto LOG_THRESH = 0.000000000000001;        // The threshold below which logs not calculated
 const auto PROB_MOD = 0.001;                      // Avoids zero probability in local event props
-const auto LOW_BOUND = 0.0;                       // The lower bound for observation probability
-const auto UP_BOUND = 1.0;                        // The lower bound for observation probability
+const auto LOW_BOUND = 10*TINY;                   // The lower bound for observation probability
+const auto UP_BOUND = 1-LOW_BOUND;                // The lower bound for observation probability
 const auto OBS_COMP_MIN = VTINY;                  // Minimum value for observed compartment
 const auto INF_INIT_NPARAM_SAMPLE = 20u;          // Number of parameter samples to set correlation matrix
 const auto PROP_JOIN_COR_MIN = 0.7;               // The threshold corrlelation above which proposals join

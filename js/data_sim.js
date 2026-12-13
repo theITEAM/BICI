@@ -43,16 +43,29 @@ function obs_model_sample(mean,so)
 }
 
 
+/// Calcualtes the observation fraction
+function calculate_obs_frac(foe,t,details)
+{
+	let f = calculate(foe,t,details);
+	
+	if(f < 0) alert_help("Problem with observation fraction","The observed fraction '"+foe.te+"' has become negative");
+	if(f > 1) alert_help("Problem with observation fraction","The observed fraction '"+foe.te+"' has become greater than one");
+	
+	return f;
+}
+
+
 /// Simulates data in the webworker
 function simulate_data(so)
 {	
 	let p = so.info.p;
 
 	let result = sim_result;
-	
-	let t_start = Number(result.details.t_start);
-	let t_end = Number(result.details.t_end);
-	let timestep = Number(result.details.timestep);
+	let details = result.details;
+
+	let t_start = Number(details.t_start);
+	let t_end = Number(details.t_end);
+	let timestep = Number(details.timestep);
 	
 	let sp = result.species[p];
 
@@ -291,12 +304,12 @@ function simulate_data(so)
 			let acc;
 			if(so.exact.value == "Exact") exact = true;
 			else acc = Number(so.comp_acc);
-				
-			let times = get_timepoints(t_start,t_end,so);
-			if(typeof times == 'string'){ alert_help("Problem with times",times); return;}
-	
-			let f = so.frac_obs;
 			
+			let ind_times = get_ind_times(t_start,t_end,so,res_sa,all_ind_list,result);
+
+			let foe = setup_eqn(so.frac_obs_eqn.te);
+			if(foe.err == true){ alert_help("Error evaluating fraction observed",foe.msg); return;}
+		
 			head.push("ID");
 			head.push("t");
 			let cl_drop = spec.cl_drop;
@@ -307,10 +320,13 @@ function simulate_data(so)
 			for(let i = 0; i < sim_ind.length; i++){
 				let ind = sim_ind[i];
 				if(ind.obs){	
+					let times = ind_times[p][i];
+				
 					for(let k = 0; k < times.length; k++){
-						if(Math.random() < f){	
-							let t = times[k];
+						let t = times[k];
+						let f = calculate_obs_frac(foe,t,details);
 						
+						if(Math.random() < f){	
 							let c = ind.cinit;
 							let e = 0; 
 							while(e < ind.ev.length && ind.ev[e].t < t){
@@ -332,8 +348,7 @@ function simulate_data(so)
 							
 								let comp = sp.cla[cl_sel].comp;
 								let ci = cgl.cla_comp[cl_sel];
-							
-								
+			
 								if(exact){
 									te = comp[ci].name;
 								}
@@ -409,9 +424,16 @@ function simulate_data(so)
 					for(let e = 0; e < ind.ev.length; e++){
 						let ev = ind.ev[e];
 						if(ev.type == EV_TRANS){
-							if(ev.t > tmin && ev.t < tmax){
-								let prob = get_tra_gl_prob(ev.trg,ev.t,filt,sp,cl_sel);
-
+							if(ev.t > tmin && ev.t < tmax){		
+								let prob = get_tra_gl_prob(ev.trg,ev.t,filt,sp,details,cl_sel);
+								if(prob > 1){
+									alert_help("Error with observation model","The probability of observing a transition has become greater than one.");
+								}
+								
+								if(prob < 0){
+									alert_help("Error with observation model","The probability of observing a transition has become negative.");
+								}
+								
 								if(Math.random() < prob){
 									let row = [];
 									row.push(all_ind_list[ind.all_ind_ref].name);
@@ -428,8 +450,9 @@ function simulate_data(so)
 	
 	case "Diag. Test":
 		{
-			let times = get_timepoints(t_start,t_end,so);
-			if(typeof times == 'string'){ alert_help("Problem with times",times); return;}
+			let all_ind_list = result.all_ind_list;
+	
+			let ind_times = get_ind_times(t_start,t_end,so,res_sa,all_ind_list,result);
 	
 			let cl_drop = spec.cl_drop;
 			let cl_sel = find(sp.cla,"name",cl_drop.te);
@@ -438,29 +461,42 @@ function simulate_data(so)
 			head.push("t");
 			head.push("Result");
 
-			let Se=[];
+			let Se_eqn=[];
 			
 			let claa = sp.cla[cl_sel];
 			for(let c = 0; c < claa.comp.length; c++){
 				let val = spec.check_box.value[c]; 
 				if(val.check == true){
-					Se[c] = get_equation_value(val.Se_eqn);
+					let eqn = setup_eqn(val.Se_eqn.te);
+					if(eqn.err == true){ alert_help("Error evaluating susceptibility equation",eqn.msg); return;}
+					Se_eqn[c] = eqn;
 				}
 			}
-		
-			let Sp = get_equation_value(spec.Sp_eqn);
+	
+			let Sp_eqn;
+			{
+				let eqn = setup_eqn(spec.Sp_eqn.te);
+				if(eqn.err == true){ alert_help("Error evaluating specificity equation",eqn.msg); return;}
+				Sp_eqn = eqn;
+			}
+				
 			let neg = spec.neg_result;
 			let pos = spec.pos_result;
 	
-			let f = so.frac_obs;
+			let foe = setup_eqn(so.frac_obs_eqn.te);
+			if(foe.err == true){ alert_help("Error evaluating fraction observed",foe.msg); return;}
 		
 			for(let i = 0; i < sim_ind.length; i++){
 				let ind = sim_ind[i];
 				if(ind.obs){	
+					let times = ind_times[p][i];
+					
 					for(let k = 0; k < times.length; k++){
+						let t = times[k];
+						let f = calculate_obs_frac(foe,t,details);
+				
+						if(f < 0 || f > 1) alert_help("Problem with observation fraction",);
 						if(Math.random() < f){	
-							let t = times[k];
-						
 							let c = ind.cinit;
 							let e = 0; 
 							while(e < ind.ev.length && ind.ev[e].t < t){
@@ -471,12 +507,14 @@ function simulate_data(so)
 							if(c != SOURCE && c != SINK && c != OUT){
 								let cgl = sp.comp_gl[c];
 								let ci = cgl.cla_comp[cl_sel];
-
+		
 								let res;
 								if(spec.check_box.value[ci].check == true){
-									if(Math.random() < Se[ci]) res = pos; else res = neg;
+									let Se = calculate(Se_eqn[ci],t,details);
+									if(Math.random() < Se) res = pos; else res = neg;
 								}
 								else{
+									let Sp = calculate(Sp_eqn,t,details);
 									if(Math.random() < Sp) res = neg; else res = pos;
 								}
 								
@@ -496,7 +534,6 @@ function simulate_data(so)
 	case "Population":
 		{
 			let times = get_timepoints(t_start,t_end,so);
-		
 			if(typeof times == 'string'){ alert_help("Problem with times",times); return;}
 
 			let filt = copy(spec.filter);
@@ -515,7 +552,7 @@ function simulate_data(so)
 				for(let k = 0; k < times.length; k++){
 					let t = times[k];
 				
-					let posg = get_comp_prob(t,filt,sp);
+					let posg = get_comp_prob(t,filt,sp,details);
 					for(let c = 0; c < sp.comp_gl.length; c++){
 						if(posg[c] < 0){ alert_help("Problem with observation model","The observation model has become negative"); return;}
 					}
@@ -646,9 +683,9 @@ function simulate_data(so)
 					
 					let t = (times[d]+times[d+1])/2;
 
-					let posg = get_comp_prob(t,filt,sp,cl_sel);
+					let posg = get_comp_prob(t,filt,sp,details,cl_sel);
 
-					let tr_prob = get_tr_prob(t,filt,posg,sp,cl_sel);
+					let tr_prob = get_tr_prob(t,filt,posg,sp,details,cl_sel);
 
 					let sum = 0;
 					for(let tri = 0; tri < sp.tra_gl.length; tri++){
@@ -864,7 +901,7 @@ function data_sim_setup_eqn(filt,sp,cl_sel)
 			
 
 /// Gets the probability for a specific transition 
-function get_tra_gl_prob(tri,t,filt,sp,cl_sel)
+function get_tra_gl_prob(tri,t,filt,sp,details,cl_sel)
 {
 	let tr = sp.tra_gl[tri];
 	if(tr.cl != cl_sel) return 0;
@@ -883,7 +920,7 @@ function get_tra_gl_prob(tri,t,filt,sp,cl_sel)
 			if(isNaN(te)){
 				let eqn = prob_eqn.evaluate;
 				if(eqn == undefined) error("Equation not set"); 
-				prob *= calculate(eqn,t);
+				prob *= calculate(eqn,t,details);
 			}
 			else{
 				prob *= Number(te);
@@ -922,7 +959,7 @@ function get_tra_gl_prob(tri,t,filt,sp,cl_sel)
 					if(isNaN(te)){
 						let eqn = prob_eqn.evaluate;
 						if(eqn == undefined) error("Equation not set"); 
-						prob *= calculate(eqn,t);
+						prob *= calculate(eqn,t,details);
 					}
 					else{
 						prob *= Number(te);
@@ -934,13 +971,13 @@ function get_tra_gl_prob(tri,t,filt,sp,cl_sel)
 			}	
 		}
 	}
-	
+
 	return prob;
 }
 
 
 /// Gets the probability of being in different global compartments
-function get_comp_prob(t,filt,sp,cl_sel)
+function get_comp_prob(t,filt,sp,details,cl_sel)
 {
 	// Gets the factor which each comartment is multiplied by
 	let pos = [];
@@ -971,7 +1008,8 @@ function get_comp_prob(t,filt,sp,cl_sel)
 					if(isNaN(te)){
 						let eqn = prob_eqn.evaluate;
 						if(eqn == undefined) error("Equation not set"); 
-						row[ci] = calculate(eqn,t);
+					
+						row[ci] = calculate(eqn,t,details);
 					}
 					else{
 						row[ci] = Number(te);
@@ -1000,7 +1038,7 @@ function get_comp_prob(t,filt,sp,cl_sel)
 
 
 /// Gets the transition probability
-function get_tr_prob(t,filt,posg,sp,cl_sel)
+function get_tr_prob(t,filt,posg,sp,details,cl_sel)
 {
 	let tr_filt = filt.tra;
 
@@ -1024,7 +1062,7 @@ function get_tr_prob(t,filt,posg,sp,cl_sel)
 						if(isNaN(te)){
 							let eqn = prob_eqn.evaluate;
 							if(eqn == undefined) error("Equation not set"); 
-							tr_prob[tri] = prob*calculate(eqn,t);
+							tr_prob[tri] = prob*calculate(eqn,t,details);
 						}
 						else{
 							tr_prob[tri] = prob*Number(te);
@@ -1047,7 +1085,10 @@ function get_tr_prob(t,filt,posg,sp,cl_sel)
 /// Gets the equation value for observation model
 function get_equation_value(eqn)
 {
-	if(isNaN(eqn.te)) post({type:"Error", te:"Cannot find equation value: "+eqn.te});
+	if(isNaN(eqn.te)){
+		//post({type:"Error", te:"Cannot find equation value: "+eqn.te});
+		alert_help("Equation problem","Cannot find equation value: "+eqn.te);
+	}
 	
 	return Number(eqn.te);
 }
@@ -1058,11 +1099,10 @@ function get_timepoints(t_start,t_end,so)
 {
 	let times = [];
 	
-	let val = so.time_gen;
-
 	switch(so.time_radio.value){
 	case "Periodic":
-		{
+		{	
+			let val = so.time_gen;
 			if(isNaN(val)) return "The value '"+val+"' must be a number";
 			let dt = Number(val);
 			if(dt <= 0) return "The value '"+val+"' must be positive";
@@ -1073,14 +1113,17 @@ function get_timepoints(t_start,t_end,so)
 		break;
 	
 	case "Specified": 
-		let spl = val.split(",");
-		for(let k = 0; k < spl.length; k++){
-			if(isNaN(spl[k])) return "The value '"+spl[k]+"' must be a number";
-			let num = Number(spl[k]);
-			if(num < t_start || num > t_end){
-				return "The value '"+spl[k]+"' must be between the start '"+t_start+"' and end '"+t_end+"' times";
+		{
+			let val = so.time_gen2;
+			let spl = val.split(",");
+			for(let k = 0; k < spl.length; k++){
+				if(isNaN(spl[k])) return "The value '"+spl[k]+"' must be a number";
+				let num = Number(spl[k]);
+				if(num < t_start || num > t_end){
+					return "The value '"+spl[k]+"' must be between the start '"+t_start+"' and end '"+t_end+"' times";
+				}
+				times.push(num);
 			}
-			times.push(num);
 		}
 		break;
 	
@@ -1094,8 +1137,28 @@ function get_timepoints(t_start,t_end,so)
 
 
 /// Gets timepoints specified in the bubble
-function get_ind_times(t_start,t_end,so,samp,hash,ind_list,result)
+function get_ind_times(t_start,t_end,so,samp,all_ind_list,result)
 {
+	// Makes a hash table of individuals
+	let hash = new Hash();
+	
+	let ind_list = [];
+	for(let p = 0; p < samp.species.length; p++){
+		let sosp = samp.species[p];
+		for(let i = 0; i < sosp.individual.length; i++){
+			let ind = sosp.individual[i];
+	
+			let name = all_ind_list[ind.all_ind_ref].name;
+	
+			let j = hash.find(name);
+			if(j == undefined){
+				j = ind_list.length;
+				hash.add(name,ind_list.length);
+				ind_list.push({name:name, p:p, i:i});
+			}
+		}
+	}
+	
 	let ind_times = [];
 	
 	for(let p = 0; p < samp.species.length; p++){
@@ -1108,6 +1171,7 @@ function get_ind_times(t_start,t_end,so,samp,hash,ind_list,result)
 	case "Periodic": case "Specified": 
 		{	
 			let times = get_timepoints(t_start,t_end,so);
+			if(typeof(times) == "string") alert_help("Problem with times",times);
 			
 			for(let p = 0; p < samp.species.length; p++){
 				let sosp = samp.species[p];
@@ -1129,12 +1193,20 @@ function get_ind_times(t_start,t_end,so,samp,hash,ind_list,result)
 				let dl = data_list[k];
 				let gen_so = model.sim_res.plot_filter.species[dl.p].gen_source[dl.i];
 
+				let sh = 0;
+				switch(dl.dir){
+				case "same": break;
+				case "after": sh += 0.1*result.details.timestep; break;
+				case "before": sh -= 0.1*result.details.timestep; break;
+				default: error("dir not set"); break;
+				}
+			
 				let ele = gen_so.table.ele;
 				for(let r = 0; r < ele.length; r++){
 					let ro = ele[r];
 					let id = ro[0];
 					let t = ro[1];
-					
+				
 					let j = hash.find(id);
 					if(j == undefined) alertp("Should not be undefined");
 					else{
@@ -1150,43 +1222,9 @@ function get_ind_times(t_start,t_end,so,samp,hash,ind_list,result)
 							}
 						}
 						
-						// Shifts time to ensure that time is within the infection period
-						let ind = samp.species[il.p].individual[il.i];
-						let sp = result.species[il.p]; 
+						tf += sh;
 						
-						let c = ind.cinit;
-		
-						let e = 0;
-						while(e < ind.ev.length && ind.ev[e].t < tf){
-							c = c_after_event(ind.ev[e],sp);
-							e++;
-						}
-				
-						let dd = result.details.timestep*0.001;
-
-						if(c == OUT || c == SOURCE || sp.comp_gl[c].infected != true){	
-							if(e < ind.ev.length && !dif_thresh(ind.ev[e].t,tf,dd)){
-								c = c_after_event(ind.ev[e],sp);
-								if(c != OUT && sp.comp_gl[c].infected == true){
-									tf = round(ind.ev[e].t + dd);
-								}
-							}
-							else{
-								if(e > 1 && !dif_thresh(ind.ev[e-1].t,tf,dd)){
-									c = ind.ev[e-2].c_after;
-									if(sp.comp_gl[c].infected == true){
-										tf = round(ind.ev[e-1].t - dd);
-									}
-								}
-							}
-						}
-						else{
-							if(e < ind.ev.length && ind.ev[e].t == tf) tf = round(tf-dd);
-						}
-							
-						if(c == OUT || c == SOURCE || sp.comp_gl[c].infected != true){
-						}
-						else{
+						if(tf >= t_start && tf <= t_end){
 							ind_times[il.p][il.i].push(tf);
 						}
 					}
@@ -1273,9 +1311,31 @@ function copy_simulated_data()
 		}
 	}
 	
+	model.extract_embedded();
+	
 	model.inf_details.t_start = rpf.details.t_start;
 	model.inf_details.t_end = rpf.details.t_end;
 	model.inf_details.timestep = rpf.details.timestep;
+}
+
+
+/// Gets a constant value from an equation
+function get_const_value(type,str,details)
+{
+	let eqn = setup_eqn(str);
+	if(eqn.err == true){ alert_help("Error evaluating "+type,eqn.msg); return;}
+	
+	let t_start = Number(details.t_start);
+	let t_end	= Number(details.t_end);
+	let dt = Number(details.timestep);
+	let val = calculate(eqn,t_start,details);
+
+	for(let t = t_start; t < t_end; t += dt){
+		let val_t = calculate(eqn,t,details);
+		if(val_t != val){ alert_help("Problem with equation","Cannot have time-varying "+type+" '"+str+"'"); return;}
+	}
+	
+	return val;
 }
 
 
@@ -1283,19 +1343,21 @@ function copy_simulated_data()
 function simulate_genetic_snp(t_start,t_end,ele,head,so)
 {
 	let result = sim_result;
+	let details = result.details;
 	
-	let mu = so.spec.mut_rate_eqn.te;
-	if(isNaN(mu)){ alert_help("The mutation rate must be a number"); return;}
-	mu = Number(mu);
+	let mu_str = so.spec.mut_rate_eqn.te;
+	let mu = get_const_value("mutation rate",mu_str,details);
+	if(isNaN(mu) || mu < 0){ alert_help("The mutation rate must be a positive number"); return;}
 	
-	let seq_var = so.spec.seq_var_eqn.te;
-	if(isNaN(seq_var) ){ alert_help("The sequence variation must be a non-negative number"); return;}
-	seq_var = Number(seq_var);
-	if(seq_var < 0){ alert_help("The sequence variation must be a non-negative number"); return;}
+	let seq_var_str = so.spec.seq_var_eqn.te;
+	let seq_var = get_const_value("sequence variation",seq_var_str,details);
+	if(isNaN(seq_var) || seq_var < 0){ alert_help("The sequence variation must be a positive number"); return;}
 	
 	let N = so.numbp;
-	let f = so.frac_obs;
-
+	
+	let foe = setup_eqn(so.frac_obs_eqn.te);
+	if(foe.err == true){ alert_help("Error evaluating fraction observed",foe.msg); return;}
+		
 	head.push("ID");
 	head.push("t");
 	for(let i = 0; i < N; i++) head.push(so.spec.snp_root+(i+1));
@@ -1304,27 +1366,7 @@ function simulate_genetic_snp(t_start,t_end,ele,head,so)
 
 	let all_ind_list = result.all_ind_list;
 	
-	// Makes a hash table of individuals
-	let hash = new Hash();
-	
-	let ind_list = [];
-	for(let p = 0; p < samp.species.length; p++){
-		let sosp = samp.species[p];
-		for(let i = 0; i < sosp.individual.length; i++){
-			let ind = sosp.individual[i];
-	
-			let name = all_ind_list[ind.all_ind_ref].name;
-	
-			let j = hash.find(name);
-			if(j == undefined){
-				j = ind_list.length;
-				hash.add(name,ind_list.length);
-				ind_list.push({name:name, p:p, i:i});
-			}
-		}
-	}
-	
-	let ind_times = get_ind_times(t_start,t_end,so,samp,hash,ind_list,result);
+	let ind_times = get_ind_times(t_start,t_end,so,samp,all_ind_list,result);
 	
 	let ref_seq = [];
 	for(let j = 0; j < N; j++){
@@ -1414,6 +1456,7 @@ function simulate_genetic_snp(t_start,t_end,ele,head,so)
 		let num = poisson_sample(seq_var+(ie.t-t_start)*mu);
 		mutate_seq(num,new_seq);
 		
+		let f = calculate_obs_frac(foe,ie.t,details);
 		seq_sim_ind(ie.p,ie.i,new_seq,ie.t,ind_infect,ele,mu,f,ind_times,samp,node_list,all_ind_list);
 	}
 	
@@ -1448,18 +1491,20 @@ function simulate_genetic_snp(t_start,t_end,ele,head,so)
 function simulate_genetic_matrix(t_start,t_end,ele,head,so)
 {
 	let result = sim_result;
+	let details = result.details;
 
-	let mu = so.spec.mut_rate_eqn.te;
-	if(isNaN(mu)){ alert_help("The mutation rate must be a number"); return;}
-	mu = Number(mu);
+	let mu_str = so.spec.mut_rate_eqn.te;
+	let mu = get_const_value("mutation rate",mu_str,details);
+	if(isNaN(mu) || mu < 0){ alert_help("The mutation rate must be a positive number"); return;}
 	
-	let seq_var = so.spec.seq_var_eqn.te;
-	if(isNaN(seq_var) ){ alert_help("The sequence variation must be a non-negative number"); return;}
-	seq_var = Number(seq_var);
-	if(seq_var < 0){ alert_help("The sequence variation must be a non-negative number"); return;}
+	let seq_var_str = so.spec.seq_var_eqn.te;
+	let seq_var = get_const_value("sequence variation",seq_var_str,details);
+	if(isNaN(seq_var) || seq_var < 0){ alert_help("The sequence variation must be a positive number"); return;}
 	
-	let f = so.frac_obs;
-
+	let foe = setup_eqn(so.frac_obs_eqn.te);
+	
+	if(foe.err == true){ alert_help("Error evaluating fraction observed",foe.msg); return;}
+		
 	let samp = result.sample[so.sel_sim];
 	
 	let inf_node = samp.inf_node;
@@ -1469,26 +1514,7 @@ function simulate_genetic_matrix(t_start,t_end,ele,head,so)
 	
 	let all_ind_list = result.all_ind_list;
 	
-	// Makes a hash table of individuals
-	let hash = new Hash();
-	
-	let ind_list = [];
-	for(let p = 0; p < samp.species.length; p++){
-		let sosp = samp.species[p];
-		for(let i = 0; i < sosp.individual.length; i++){
-			let ind = sosp.individual[i];
-	
-			let name = all_ind_list[ind.all_ind_ref].name;
-			let j = hash.find(name);
-			if(j == undefined){
-				j = ind_list.length;
-				hash.add(name,ind_list.length);
-				ind_list.push({name:name, p:p, i:i});
-			}
-		}
-	}
-	
-	let ind_times = get_ind_times(t_start,t_end,so,samp,hash,ind_list,result);
+	let ind_times = get_ind_times(t_start,t_end,so,samp,all_ind_list,result);
 	
 	let mut_num_origin = 0;
 	let mut_num_total = 0;
@@ -1535,6 +1561,7 @@ function simulate_genetic_matrix(t_start,t_end,ele,head,so)
 		for(let k = 0; k < ti_list.length; k++){
 			let tt = ti_list[k];
 			if(tt > t && tt < tmax){
+				let f = calculate_obs_frac(foe,tt,details);
 				if(Math.random() < f){
 					infn.inf_ev.push({ty: "OBS", i:obs.length, t:tt, num:UNSET});
 					
@@ -1790,7 +1817,7 @@ function data_sources_scrollable(lay)
 	let cx = 0.5, cy = 0.3;
 	let dx = lay.dx;
 	let op = lay.op;
-	
+
 	cy = add_checkbox_list(lay,op.so.data_list,"name",op.so.check_list,cy,dx);
 	
 	cy = lay.add_gap(cy,0.1);
@@ -1806,7 +1833,8 @@ function generate_test_and_cull(p,i,sel_sim)
 	
 	let res_sa = result.sample[sel_sim];
 	
-	let source = get_source("gen",p);
+	let source = get_source("sim",p);
+
 	let edit_source = copy(source[i]);
 	
 	edit_source.table_loaded = true;

@@ -260,7 +260,7 @@ function add_model_param_content(lay)
 		}
 	}
 
-	// SPLINES
+	// Splines
 	{
 		let num = 0;
 		let th_list=[];
@@ -304,6 +304,7 @@ function add_model_param_content(lay)
 						lay.add_button({te:"SMOOTH:", x:x+1.8, y:y+0.3, dy:te_si, si:te_si, font:te_fo, type:"Text", col:BLACK});
 					
 						let xx = x+5;
+						
 						lay.add_radio(xx,y,"Log-Normal","Log-Normal",spl.smooth.type); xx += 7;
 						lay.add_radio(xx,y,"Normal","Normal",spl.smooth.type); xx += 7.7;
 						
@@ -848,7 +849,7 @@ function param_pos(par,op)
 		return true;
 		
 	case "priorconst":
-		if(par.prior_const_on == true) return false;
+		//if(par.prior_const_on == true) return false;
 		return true;
 		
 	case "const":

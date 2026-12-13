@@ -324,8 +324,8 @@ vector<string> split_basic(const string &s, char delimiter)
 
 
 /// Split up a string accounting for brackets and quotation marks
-vector<string> split_with_bracket(const string &s, char delimiter)
-{                              
+vector<string> split_with_bracket2(const string &s, char delimiter, char left_bra, char right_bra)
+{              
   vector<string> splits;                       
  
   bool quoteon = false;
@@ -333,14 +333,14 @@ vector<string> split_with_bracket(const string &s, char delimiter)
 	
 	auto j = 0u;
 	for(auto i = 0u; i < s.length(); i++){
-		auto letter = s.substr(i,1);
+		auto letter = s.at(i); //.substr(i,1);
 		
-		if(letter == "\""){
+		if(letter == '\"'){
 			if(quoteon == false) quoteon = true; else quoteon = false;
 		}
 	
-		if(letter == "(") num_brac++;
-		if(letter == ")") num_brac--;
+		if(letter == left_bra) num_brac++;
+		if(letter == right_bra) num_brac--;
 		
 		if(s.at(i) == delimiter && num_brac == 0 && quoteon == false){
 			splits.push_back(s.substr(j,i-j)); j = i+1; 
@@ -359,39 +359,25 @@ vector<string> split_with_bracket(const string &s, char delimiter)
 }
 
 
+
+/// Split up a string accounting for brackets and quotation marks
+vector<string> split_with_bracket(const string &s, char delimiter)
+{                 
+	return split_with_bracket2(s,delimiter,'(',')');
+}
+
+
 /// Split up a string accounting for brackets and quotation marks
 vector<string> split_with_curly_bracket(const string &s, char delimiter)
 {                              
-  vector<string> splits;                       
- 
-  bool quoteon = false;
-	auto num_brac = 0;
-	
-	auto j = 0u;
-	for(auto i = 0u; i < s.length(); i++){
-		auto letter = s.substr(i,1);
-		
-		if(letter == "\""){
-			if(quoteon == false) quoteon = true; else quoteon = false;
-		}
-	
-		if(letter == "{") num_brac++;
-		if(letter == "}") num_brac--;
-		
-		if(s.at(i) == delimiter && num_brac == 0 && quoteon == false){
-			splits.push_back(s.substr(j,i-j)); j = i+1; 
-		}
-	}
-	splits.push_back(s.substr(j,s.length()-j));
-	for(auto &spl : splits) spl = trim(spl);
-	
-	if(false){
-		for(auto va : splits){
-			cout << va << " split" << endl;
-		}
-	}
-	
-	return splits;                                           
+	return split_with_bracket2(s,delimiter,'{','}');                                  
+}
+
+
+/// Split up a string accounting for square brackets and quotation marks
+vector<string> split_with_square_bracket(const string &s, char delimiter)
+{                              
+	return split_with_bracket2(s,delimiter,'[',']');                                  
 }
 
 
@@ -2083,6 +2069,21 @@ string replace(string st, string st1, string st2)
 }
 
 
+/// Exchanges times symbol from terminal to proper unicode (not quite sure why this is a different character
+string exchange_terminal_times(string te)
+{
+	string te_new;
+	for(auto i = 0u; i < te.length(); i++){
+		int val = te.at(i);
+		if(val == -41) te_new += "×";
+		else te_new += te.substr(i,1);
+	}
+	
+	return te_new;
+}
+
+ 
+
 /// Replaces any tab characters with spaces
 void remove_tab(string &st)
 {
@@ -2339,6 +2340,17 @@ string cpu_percent(long time, long total_time)
 string tstr(double value, unsigned int dig)
 {
 	stringstream ss; 
+	if(dig != UNSET) ss << setprecision(dig); 
+	ss << value; 
+	return ss.str();
+}
+
+
+/// Converts a value to a string (but doesn't used scientific notation
+string tstr_not_scientific(double value, unsigned int dig)
+{
+	stringstream ss; 
+	ss << fixed;
 	if(dig != UNSET) ss << setprecision(dig); 
 	ss << value; 
 	return ss.str();
@@ -4179,6 +4191,13 @@ void add_alg_warning(string te, unsigned int sample, vector <AlgWarn> &alg_warn)
 		AlgWarn aw;
 		aw.te = te; aw.core = core(); aw.sample = sample; aw.num = 1;
 		alg_warn.push_back(aw);
+		
+		if(alg_warn.size() > 1000){
+			cout << "There are too many warnings so this code is terminating!" << endl;
+			for(const auto &aw : alg_warn){
+				cout << aw.te << " core: " << aw.core << " sample: " << aw.sample << " num: " << aw.num << endl;
+			}
+		}
 	}
 }
 
@@ -4774,5 +4793,17 @@ Table load_table_simp(const string file)
 	tab.nrow = tab.ele.size();
 	
 	return tab;
+}
+
+
+/// Gets the time stamp
+string get_time_stamp()
+{
+	time_t timestamp;
+	time(&timestamp);
+	stringstream ss; ss <<  ctime(&timestamp);
+	auto time_stamp = replace(ss.str(),endli,"");
+	
+	return time_stamp;
 }
 

@@ -2268,12 +2268,12 @@ function add_data_table(type,tab,so,p,index,sim_or_inf,bscript)
 			if(so.type == "Test-and-cull"){
 				add_tag("time-gap",spec.time_gap,tags);
 				
-				let fr = so.frac_obs;
+				let fr = so.frac_obs_eqn.te;
 				if(Number(fr) != 1) add_tag("frac",fr,tags);
 				
 				switch(so.time_radio.value){
 				case "Periodic": add_tag("dt",so.time_gen,tags); break;
-				case "Specified": add_tag("times",so.time_gen,tags); break;
+				case "Specified": add_tag("times",so.time_gen2,tags); break;
 				default: error("time_radio val"); break;
 				}				
 			}

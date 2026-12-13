@@ -494,7 +494,7 @@ void Model::param_spec_precalc_time(unsigned int ti, const vector < vector <doub
 		if(store) param_val.value_change(th);
 		
 		value[th] = eqn[eq_ref].calculate_all_time(ti,popcomb_t,precalc);
-	
+
 		//precalc_eqn.print_spec_precalc("spec",pv.set_param_spec_precalc);
 		precalc_eqn.calculate(pv.set_param_spec_precalc,param_val,store);
 	}
@@ -2639,6 +2639,7 @@ Param::Param(Constant &constant) : constant(constant)
 	mod_param = UNSET_MOD_PARAM;
 }
 
+
 /// Gets the value for param vec
 unsigned int Param::get_param_vec(unsigned int i) const
 {
@@ -4742,7 +4743,7 @@ unsigned int Model::find_cl(unsigned int p, string name) const
 bool Model::data_mode() const 
 {
 	switch(mode){
-	case DATA_SIM: case DATA_SHOW: case DATA_DEL: case DATA_CLEAR: 
+	case DATA_SIM: case DATA_SHOW:  case DATA_CLEAR: case DATA_DEL:
 	case COMPRESS: case DECOMPRESS:
 		return true;
 	default: break;
@@ -4756,8 +4757,9 @@ bool Model::data_mode() const
 bool Model::no_process() const 
 {
 	switch(mode){
-	case DATA_SHOW: case DATA_DEL: case DATA_CLEAR: 
+	case DATA_SHOW: case DATA_CLEAR: 
 	case COMPRESS: case DECOMPRESS:
+	// case DATA_DEL:
 		return true;
 	default: break;
 	}
@@ -4847,53 +4849,26 @@ unsigned int Model::get_cl_from_comp(string name, unsigned int p) const
 }
 
 
-/// Calculate the equation for a string
-double Model::calculate_equation_zero_one(string te, double tdiv, string &err) 
+/// Gets an equation
+Equation Model::get_equation(EquationInfo &eqi)
 {
-	auto val = calculate_equation(te,tdiv,err);
-	if(err == ""){
-		if(val < 0 || val > 1) err = "Fraction must be between zero and one.";
-	}
-	
-	return val;
-}
-
-
-/// Calculate the equation for a string
-double Model::calculate_equation(string te, double tdiv, string &err) 
-{
-	auto ti = get_ti(tdiv);
-	
-	auto p = UNSET, cl = UNSET;
-	
-	auto eqi = add_equation_info(te,MODEL_CALC,p,cl);
-	if(eqi.error){
-		err = eqi.emsg;
-		return UNSET;
-	}
-	
-	Equation eq(eqi,ti,species_simp,comp_pos,hash_comp_pos,param,prior,region,derive,spline,param_vec,density,pop,hash_pop,popcomb,popcombw,constant,timepoint,details,define);
-	
-	if(eq.warn != ""){
-		err = eq.warn;
-		return UNSET;
-	}
-	else{
-		vector <double> precalc;
-		return eq.calculate_no_popcomb(ti,precalc);
-	}
+	Equation eq(eqi,UNSET,species_simp,comp_pos,hash_comp_pos,param,prior,region,derive,spline,param_vec,density,pop,hash_pop,popcomb,popcombw,constant,timepoint,details,define);
+	return eq;
 }
 
 
 /// Uses a string to get information about diag test data (e.g. I[Se:0.5])
 DiagTestSens Model::get_diag_test_sens(string comp, unsigned int p, string &warn) const
 {
+	DiagTestSens dts;
+	
 	vector <string> co_list;         // The test-sensitive compartment list
 	vector <string> Se_list;         // Sensitivity list
 	
 	auto cl_sel = UNSET;
 
-	auto spl = split(comp,',');
+	auto spl = split_with_square_bracket(comp,',');
+	
 	for(auto i = 0u; i < spl.size(); i++){
 		auto spl2 = split(spl[i],'[');				
 		string co, Se;
@@ -4916,17 +4891,20 @@ DiagTestSens Model::get_diag_test_sens(string comp, unsigned int p, string &warn
 			
 		if(co == "" || Se == ""){	
 			warn = "In 'comp' the value '"+spl[i]+"' should be in the format 'compartment(Se=sensitivity)'";
+			return dts;
 		}
 		else{
 			auto cl = get_cl_from_comp(co,p);
 			if(cl == UNSET){
 				warn = "Value '"+co+"' is not a compartment";
+				return dts;
 			}
 			
 			if(cl_sel == UNSET) cl_sel = cl;
 			else{
 				if(cl != cl_sel){
 					warn = "In 'comp' cannot have compartments from different classifications.";
+					return dts;
 				}
 			}
 	
@@ -4937,11 +4915,11 @@ DiagTestSens Model::get_diag_test_sens(string comp, unsigned int p, string &warn
 	
 	if(cl_sel == UNSET){
 		warn = "In 'comp' there is a syntax error.";
+		return dts;
 	}
 	
-	DiagTestSens dts;
 	dts.cl = cl_sel;
-			
+
 	const auto &claa = species[p].cla[cl_sel];
 			
 	for(auto c = 0u; c < claa.ncomp; c++){

@@ -841,6 +841,13 @@ unsigned int Species::get_comp_global_convert(unsigned int cgl, unsigned int cl,
 }
 
 
+/// Get the equation text for an obervation equation
+string Species::obs_eqn_text(unsigned int i, const vector <Equation> &eqn) const
+{
+	return eqn[obs_eqn[i]].te_raw;
+}
+
+							
 /// Outputs a sampling error message
 void Species::sampling_error(unsigned int trg, string warn) const
 {

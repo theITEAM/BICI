@@ -32,7 +32,9 @@ class Model                                // Stores information about the model
 		vector <Prior> prior;                  // Vector of priors
 		
 		vector <Param> param;                  // Stores all the parameters in the model
-			
+		
+		vector <AllParam> all_param;           // Stores all parameters in file (used under data simulation)
+		
 		vector <ParamVecEle> param_vec;        // A vector of parameter references 
 		// (this vector is used to store values and is ordered by dependency) 
 		
@@ -115,7 +117,7 @@ class Model                                // Stores information about the model
 		ExtFactor ext_factor;                  // Extension factor                  
 		
 		Details details;                       // Details for simulation/inference
-		
+	
 		Constant constant;                     // Stores all the contants in the model
 		
 		Precalc precalc_eqn;                   // The equation which precalculates quantities
@@ -234,8 +236,6 @@ class Model                                // Stores information about the model
 		bool question(string st) const;
 		unsigned int get_cl_from_trans(string name, unsigned int p) const;
 		unsigned int get_cl_from_comp(string name, unsigned int p) const;
-		double calculate_equation_zero_one(string te, double tdiv, string &err);
-		double calculate_equation(string te, double tdiv, string &err);
 		DiagTestSens get_diag_test_sens(string comp, unsigned int p, string &warn) const;
 		void extract_popcomb(Hash &hashw, Hash &hashpc);
 		void extract_popcomb_derive(Hash &hashw, Hash &hashpc);
@@ -259,6 +259,7 @@ class Model                                // Stores information about the model
 		void assign_obs_model_param();
 		ParamBound param_bounds(const ParamRef &pr) const;
 		void set_param_direct_sample();
+		Equation get_equation(EquationInfo &eqi);
 	
 	private:
 		Hash hash_all_ind;                     // Stores individuals in a hash table

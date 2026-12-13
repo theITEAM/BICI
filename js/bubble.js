@@ -1547,12 +1547,13 @@ function press_bubble_OK()
 	
 	for(let i = 0; i < lay.but.length; i++){
 		let bu = lay.but[i];
-		if(bu.type == "BubbleEndBut" && (bu.te == "OK" || bu.te == "Done")){
+		
+		if(bu.type == "BubbleEndBut" && (bu.te == "OK" || bu.te == "Done" || bu.te == "Next")){
 			activate_button(lay,i);
 			return;
 		}
 	}
-	
+
 	error("Could not find3");
 }
 
@@ -1806,6 +1807,18 @@ function bubble_addscrollable(cont,op)
 }
 
 
+/// Adds a second scrollable box for putting content in
+function bubble_addscrollable2(cont,op)
+{
+	cont.scrollable_y2 = cont.y; 
+
+	add_layer("BubbleScrollable2",0,0,cont.dx,0,op);
+	let lay = get_lay("BubbleScrollable2");
+
+	cont.y += lay.dy;
+}
+
+
 /// Adds potentially scrollable region to layer
 function add_bubble_scrollable_buts(lay)
 {
@@ -1956,13 +1969,7 @@ function bubble_check_error()
 			for(let i = 0; i < cb.length; i++){
 				if(cb[i].check){
 					let Se = cb[i].Se_eqn.te;
-					if(isNaN(Se)){
-						if(sim_options()){
-							bub.check_warning = "Se must be a number";
-							return true;
-						}
-					}
-					else{
+					if(!isNaN(Se)){
 						let num = Number(Se);	
 						if(num < 0 || num > 1){
 							bub.check_warning = "Se must be between 0 and 1";
@@ -2332,6 +2339,11 @@ function setup_bubble_back(cont)
 	let sc_y = cont.scrollable_y;
 	if(sc_y != undefined){
 		shift_layer("BubbleScrollable",lay.x,lay.y+sc_y);
+	}
+	
+	let sc_y2 = cont.scrollable_y2;
+	if(sc_y2 != undefined){
+		shift_layer("BubbleScrollable2",lay.x,lay.y+sc_y2);
 	}
 
 	back_lay.plot_buttons();

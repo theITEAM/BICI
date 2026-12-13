@@ -185,6 +185,7 @@ class Species   	                         // Stores details of a species
 		void convert_cor_var(vector < vector <double> > &omega) const;
 		unsigned int tr_trans(unsigned int trg, unsigned int c) const;
 		unsigned int get_comp_global_convert(unsigned int cgl, unsigned int cl, unsigned int c) const;
+		string obs_eqn_text(unsigned int i, const vector <Equation> &eqn) const;
 		void sampling_error(unsigned int trg, string warn) const;
 		bool item_equal(const EqItem &it1, const EqItem &it2) const;
 		void set_markov_eqn_update(const vector <Equation> &eqn, const vector <Param> &param);
@@ -219,7 +220,9 @@ class Species   	                         // Stores details of a species
 		void set_ob_trans_ev(const vector <Equation> &eqn);
 		vector <string> set_trans_filt(unsigned int cl, string te, BoundType bound, string &emsg) const;
 		unsigned int find_individual(string name, IndSourceType source_type);
-
+		vector <bool> find_used(const vector <Param> &param) const;
+		void add_source_param(unsigned int so_ref, const vector <Param> &param, const vector <bool> &used);
+	
  	private:
 		void set_ind_tmin_tmax();
 		void init_pop_data(const DataSource &so);

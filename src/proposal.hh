@@ -14,6 +14,7 @@ class Proposal                             // Implements a proposal
 {
 	public:
 		Proposal(PropType type_, vector <unsigned int> vec, const Model &model, const Output &output, double w, const BurnInfo &burn_info);
+		void set_prop_prob_value();
 		void initialise_variables();
 		void calculate_spec_precalc();
 		vector <unsigned int> remove_precalc_done(const vector <unsigned int> &list_precalc, vector <bool> &mapl) const;

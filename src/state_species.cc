@@ -566,7 +566,7 @@ TRange StateSpecies::source_time_range(const IndData &ind) const
 /// Warning message when loading posterior sample
 void StateSpecies::error_load_sample(unsigned int num) const
 {
-	emsg("Problem loading posterior sample "+to_string(num));
+	emsg("Problem loading sample "+to_string(num));
 }
 
 
@@ -698,29 +698,31 @@ void StateSpecies::simulate_sample_init(unsigned int ti_end, const SampleSpecies
 							}
 							else{
 								auto tr = tspl[0];
+								
+								if(tr != "-" && !begin_str(tr,"move->")){	
+									tr = replace(tr,"->","→");
+								
+									auto inf_from = extract_infection_info(tr);
 						
-								tr = replace(tr,"->","→");
-							
-								auto inf_from = extract_infection_info(tr);
-					
-								auto trr = hash_tra.find(tr);
-								if(trr == UNSET){
-									error_load_sample(8);
-								}
+									auto trr = hash_tra.find(tr);
+									if(trr == UNSET){
+										error_load_sample(8);
+									}
+									
+									const auto &tref = trans_ref[trr];
+									
+									auto trg = sp.trg_from_tr[c][tref.cl][tref.tr];
+									if(trg == UNSET) error_load_sample(9);
 								
-								const auto &tref = trans_ref[trr];
-								
-								auto trg = sp.trg_from_tr[c][tref.cl][tref.tr];
-								if(trg == UNSET) error_load_sample(9);
-							
-								const auto &trgl = sp.tra_gl[trg];
-								if(trgl.i != c) error_load_sample(10);
-								
-								auto ty = M_TRANS_EV;
-								if(trgl.nm_trans_ref != UNSET) ty = NM_TRANS_EV;
-								c = trgl.f;
+									const auto &trgl = sp.tra_gl[trg];
+									if(trgl.i != c) error_load_sample(10);
+									
+									auto ty = M_TRANS_EV;
+									if(trgl.nm_trans_ref != UNSET) ty = NM_TRANS_EV;
+									c = trgl.f;
 
-								add_event(ty,i,trg,UNSET,UNSET,c,t,inf_from);				
+									add_event(ty,i,trg,UNSET,UNSET,c,t,inf_from);				
+								}
 							}
 						}
 					}

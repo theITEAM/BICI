@@ -63,9 +63,7 @@ Input::Input(Model &model, string file, unsigned int seed, Mpi &mpi, bool sup_) 
 #endif
 
 	switch(model.mode){
-	case TORNADO_SETUP: case TORNADO_RESULT:
-	case SCAN_SETUP: case SCAN_RESULT: 
-	case SCAN2D_SETUP: case SCAN2D_RESULT: 
+	case SIM_STUDY_SETUP: case SIM_STUDY_RESULT:
 		emsg("SHould bot be mode"); 
 		break;
 	case DATA_CLEAR: return;
@@ -135,7 +133,7 @@ Input::Input(Model &model, string file, unsigned int seed, Mpi &mpi, bool sup_) 
 				
 				case INFERENCE:
 					if(model.mode != INF && model.mode != PPC && model.mode != EXT 
-					 && model.mode != DATA_SHOW){
+					 && model.mode != DATA_SHOW && model.mode != DATA_DEL){
 						process = false; 
 					}
 					else{
@@ -189,11 +187,11 @@ Input::Input(Model &model, string file, unsigned int seed, Mpi &mpi, bool sup_) 
 					break;
 				
 				case ADD_POP: case REMOVE_POP: case ADD_IND: 
-					if(use_sim_ic) process = false;
+					if(use_sim_ic && model.mode != DATA_SIM && model.mode != DATA_SHOW) process = false;
 					break;
 					
 				case ADD_POP_SIM: case REMOVE_POP_SIM: case ADD_IND_SIM:
-					if(!use_sim_ic) process = false;
+					if(!use_sim_ic && model.mode != DATA_SIM && model.mode != DATA_SHOW) process = false;
 					break;
 				
 				case ADD_POP_POST_SIM: case REMOVE_POP_POST_SIM: case ADD_IND_POST_SIM:
@@ -231,7 +229,7 @@ Input::Input(Model &model, string file, unsigned int seed, Mpi &mpi, bool sup_) 
 				case COMP_DATA: case TRANS_DATA: case TEST_DATA: case POP_DATA: case POP_TRANS_DATA:
 				case IND_EFFECT_DATA: case IND_GROUP_DATA:
 				case GENETIC_DATA: case WAIFW_DATA:
-					if(use_sim_ic) process = false;
+					if(use_sim_ic && model.mode != DATA_SIM) process = false;
 					break;
 				
 				default: break;
@@ -280,7 +278,7 @@ Input::Input(Model &model, string file, unsigned int seed, Mpi &mpi, bool sup_) 
 				if(num_sim == 0) alert_import("The 'simulation' command must be specified."); 
 				break;
 				
-			case INF: case EXT:
+			case INF: case EXT: case DATA_DEL:
 				if(num_inf == 0) alert_import("The 'inference' command must be specified."); 
 				break;
 				
@@ -289,11 +287,9 @@ Input::Input(Model &model, string file, unsigned int seed, Mpi &mpi, bool sup_) 
 				if(num_ppc == 0) alert_import("The 'post-sim' command must be specified.");
 				break;
 			
-			case DATA_SIM: case DATA_SHOW: case DATA_DEL: case DATA_CLEAR: break;
+			case DATA_SIM: case DATA_SHOW: case DATA_CLEAR: break;
 			
-			case TORNADO_SETUP: case TORNADO_RESULT:
-			case SCAN_SETUP: case SCAN_RESULT:
-			case SCAN2D_SETUP: case SCAN2D_RESULT:
+			case SIM_STUDY_SETUP: case SIM_STUDY_RESULT:
 				emsg("SHould not be here");
 				break;
 			
@@ -309,6 +305,9 @@ Input::Input(Model &model, string file, unsigned int seed, Mpi &mpi, bool sup_) 
 		}
 	}
 	
+	// This is added because it allows for data to load deleted even though it was not possible to load those files
+	if(model.mode == DATA_DEL && fatal_error()) return;
+
 	output_error_messages(err_mess);
 	
 	if(no_proc) return;
@@ -399,6 +398,8 @@ Input::Input(Model &model, string file, unsigned int seed, Mpi &mpi, bool sup_) 
 	create_equations(30,60);           // Creates equation calculations
 
 	model.assign_obs_model_param();    // Determines if parameters part of the observation model or not
+
+	//if(model.mode == DATA_DEL) return; // When deleting data create equations shows parameters for data sources
 
 	if(equation_check){                // This is used in debugging to independently check equations correct
 		model.create_equation_check();
@@ -1128,7 +1129,10 @@ void Input::process_command(const CommandLine &cline, unsigned int loop, bool us
 	case ADD_IND_SIM: case REMOVE_IND_SIM: case MOVE_IND_SIM: 
 	case FORCED_TRANS_IND_SIM:
 	case SET_IND_EFFECT_SIM:
-		if(use_sim_ic || model.data_mode()) import_data_table_command(cline,true);
+		if(use_sim_ic || model.data_mode()){
+			auto ac = true; if(model.mode == DATA_DEL) ac = false;
+			import_data_table_command(cline,ac);
+		}
 		else alert_warning("Line ignored because not need for simulation");
 		break;
 	
@@ -1139,7 +1143,9 @@ void Input::process_command(const CommandLine &cline, unsigned int loop, bool us
 		if(model.mode == PPC && !use_sim_ic) import_data_table_command(cline,true);
 		else{
 			if(model.data_mode()) import_data_table_command(cline,false);
-			else alert_warning("Line ignored because not need for simulation");
+			else{
+				alert_warning("Line ignored because not need for simulation");
+			}
 		}
 		break;
 		
@@ -1155,7 +1161,7 @@ void Input::process_command(const CommandLine &cline, unsigned int loop, bool us
 	case SET_IND_EFFECT_INF:
 	case IND_EFFECT_DATA:
 	case IND_GROUP_DATA:
-		if(!use_sim_ic && !model.data_mode()) import_data_table_command(cline,true);
+		if(!use_sim_ic && (!model.data_mode() || model.mode == DATA_DEL)) import_data_table_command(cline,true);
 		else{
 			if(model.data_mode()) import_data_table_command(cline,false);
 			else{
@@ -1424,7 +1430,7 @@ void Input::check_param_used()
 	for(const auto &par : model.param){
 		if(par.used == false){
 			if(model.mode != PPC){
-				alert_warning_line("Parameter '"+par.full_name+"' is not used in the model",par.line_num);
+				alert_warning_line("Parameter '"+par.full_name+"' is not used in the model (ignore if this parameter is used in the observation process).",par.line_num);
 			}
 		}
 	}
@@ -1432,7 +1438,7 @@ void Input::check_param_used()
 	for(const auto &def : model.define){
 		if(def.used == false){
 			if(model.mode != PPC){
-				alert_warning_line("Definition '"+def.full_name+"' is not used in the model",def.line_num);
+				alert_warning_line("Definition '"+def.full_name+"' is not used in the model (ignore if this parameter is used in the observation process).",def.line_num);
 			}
 		}
 	}

@@ -632,6 +632,10 @@ function comp_data_bubble(cont,type)
 
 	cont.dx = 11.5; if(cont.dx < wmax+5) cont.dx = wmax+5;
 
+	if(sim_options()){
+		if(cont.dx < 14) cont.dx = 14;
+	}
+	
 	if(type == "view") cl_pos = undefined;
 	
 	let te = comp_data_text, ti = "Compartmental data";
@@ -653,10 +657,13 @@ function comp_data_bubble(cont,type)
 	bubble_adddropdown_text(cont,"Classification:",5.5,wmax,cl_drop,cl_pos); 
 	cont.y += 0.5;
 	
+	let ac; if(cl_drop.te != select_drop_str) ac = "AddDataTable";
+	
 	if(cl_drop.te != select_drop_str && sim_options()){
-		bubble_input(cont,"Fraction observed:",{type:"frac_obs"});
+		bubble_input(cont,"Fraction observed:",{type:"frac_obs_eqn", eqn:true});
 		
-		add_timepoint_options(cont);
+		//add_timepoint_options(cont);
+		if(add_timepoint_data_options(cont) == false) ac = undefined;
 		
 		cont.y += 0.6;
 
@@ -674,7 +681,6 @@ function comp_data_bubble(cont,type)
 	
 	if(type == "view") add_end_button(cont,"Done","DataTableBack");
 	else{
-		let ac; if(cl_drop.te != select_drop_str) ac = "AddDataTable";
 		add_end_button(cont,"Next",ac);	
 	}
 }
@@ -692,13 +698,15 @@ function add_timepoint_options(cont)
 	bubble_addradio(cont,0,"Periodic","Periodic",so.time_radio); cont.y -= 1.4;
 	bubble_addradio(cont,6,"Specified","Specified",so.time_radio);
 
-	let name;
 	switch(so.time_radio.value){
-	case "Periodic": name = "Time-step:"; break;
-	case "Specified": name = "Times (comma separated):"; break;
+	case "Periodic":
+		bubble_input(cont,"Time-step:",{x:1, w:cont.dx-1, type:"time_gen"});
+		break;
+		
+	case "Specified": 
+		bubble_input(cont,"Times (comma separated):",{x:1, w:cont.dx-1, type:"time_gen2"});
+		break;
 	}
-	
-	bubble_input(cont,name,{x:1, w:cont.dx-1, type:"time_gen"});
 }
 
 
@@ -716,20 +724,22 @@ function add_timepoint_data_options(cont)
 	bubble_addradio(cont,10.1,"Data","Data",so.time_radio);
 
 	if(so.time_radio.value == "Data"){
-		bubble_addscrollable(cont,{type:"data sources", so:so, ymax:bubblescroll_dymax});
+		bubble_addscrollable2(cont,{type:"data sources", so:so, ymax:bubblescroll_dymax});
 		for(let i = 0; i < so.check_list.length; i++){
 			if(so.check_list[i].check == true) return true;
 		}
 		return false;
 	}
 	else{
-		let name;
 		switch(so.time_radio.value){
-		case "Periodic": name = "Time-step:"; break;
-		case "Specified": name = "Times (comma separated):"; break;
+		case "Periodic":
+			bubble_input(cont,"Time-step:",{x:1, w:cont.dx-1, type:"time_gen"});
+			break;
+			
+		case "Specified": 
+			bubble_input(cont,"Times (comma separated):",{x:1, w:cont.dx-1, type:"time_gen2"});
+			break;
 		}
-		
-		bubble_input(cont,name,{x:1, w:cont.dx-1, type:"time_gen"});
 	}
 }
 			
@@ -744,7 +754,10 @@ function comp_data(bu)
 	edit_source.exact = {value:"Exact"};
 	edit_source.comp_acc = "1";
 	edit_source.time_gen = "";
-	edit_source.frac_obs = 1;
+	edit_source.time_gen2 = "";
+	edit_source.frac_obs_eqn = create_equation("1","frac_obs_eqn");
+	
+	set_data_list();
 }
 
 
@@ -811,6 +824,8 @@ function diagtest_data_bubble(cont,type,op)
 
 	cont.dx = 11;
 
+	if(sim_options()) cont.dx = 14;
+	
 	let spec = edit_source.spec;
 	let cl_drop = spec.cl_drop;
 	let cl_sel = cl_drop.te;
@@ -839,6 +854,21 @@ function diagtest_data_bubble(cont,type,op)
 	
 	cont.y += 0.2;
 	
+	let but_text = "Next"; 
+	if(type == "view") but_text = "Done";
+	else{
+		if(op == "cull") but_text = "Add";
+	}
+	
+	let ac; 
+	if(cl_sel != select_drop_str){
+		ac = "AddDataTable"; 
+		if(type == "view") ac = "DataTableBack";
+		else{
+			if(op == "cull") ac = "AddDynInt";
+		}
+	}	
+	
 	if(cl_sel != select_drop_str){
 		let mod = model.get_mod();
 	
@@ -860,7 +890,7 @@ function diagtest_data_bubble(cont,type,op)
 		}
 		
 		let eqn_on = true;
-		if(sim_options()) eqn_on = false;
+		//if(sim_options()) eqn_on = false;
 	
 		bubble_input(cont,"Specificity:",{type:"Sp", eqn:eqn_on });
 	
@@ -873,9 +903,15 @@ function diagtest_data_bubble(cont,type,op)
 		}
 		
 		if(sim_options() || op == "cull"){
-			bubble_input(cont,"Fraction observed:",{type:"frac_obs"});
+			bubble_input(cont,"Fraction observed:",{type:"frac_obs_eqn", eqn:true});
+		}		
 		
+		if(op == "cull"){
 			add_timepoint_options(cont);
+		}
+		
+		if(sim_options()){
+			if(add_timepoint_data_options(cont) == false) ac = undefined;
 		}
 	}	
 	else{ 
@@ -883,25 +919,10 @@ function diagtest_data_bubble(cont,type,op)
 		bubble_input(cont,"Positive text:",{hidden:true, type:"pos_result"});
 		bubble_input(cont,"Negative text:",{hidden:true, type:"neg_result"});
 		if(sim_options()){
-			bubble_input(cont,"Fraction observed:",{hidden:true, type:"frac_obs"});
+			bubble_input(cont,"Fraction observed:",{hidden:true, type:"frac_obs_eqn", eqn:true});
 		}		
 		cont.y += 0.4;
 	}
-
-	let but_text = "Next"; 
-	if(type == "view") but_text = "Done";
-	else{
-		if(op == "cull") but_text = "Add";
-	}
-	
-	let ac; 
-	if(cl_sel != select_drop_str){
-		ac = "AddDataTable"; 
-		if(type == "view") ac = "DataTableBack";
-		else{
-			if(op == "cull") ac = "AddDynInt";
-		}
-	}	
 	
 	add_end_button(cont,but_text,ac);
 }
@@ -971,8 +992,11 @@ function diagtest_data(bu,op)
 	
 	edit_source.time_radio = {value:"Periodic"};
 	edit_source.time_gen = "";
-	edit_source.frac_obs = 1;
+	edit_source.time_gen2 = "";
+	edit_source.frac_obs_eqn = create_equation("1","frac_obs_eqn");
 	//if(op == "cull") edit_source.time_gap = "";
+	
+	set_data_list();
 }
 
 
@@ -1107,6 +1131,7 @@ function population_data(bu)
 	
 	edit_source.time_radio = {value:"Periodic"};
 	edit_source.time_gen = "";
+	edit_source.time_gen2 = "";
 }
 
 
@@ -1363,6 +1388,7 @@ function poptrans_data(bu)
 	
 	edit_source.time_radio = {value:"Periodic"};
 	edit_source.time_gen = "";
+	edit_source.time_gen2 = "";
 }
 
 
@@ -1370,6 +1396,7 @@ function poptrans_data(bu)
 function add_checkbox_list(lay,list,prop,so,cy,dx)
 {
 	inter.bubble.all_check = {check:false, all_check_flag:true, so:so};
+	
 	let c = 0; while(c < so.length && so[c].check == true) c++;
 	if(c == so.length) inter.bubble.all_check.check = true;
 
@@ -1538,7 +1565,7 @@ function sequence_data_bubble(cont,type)
 	bubble_addtitle(cont,"Genetic data",{title:ti, te:te});
 	
 	let eqn_on = true;
-	if(sim_options()) eqn_on = false;
+	//if(sim_options()) eqn_on = false;
 	
 	if(sim_options() && info.siminf == "gen"){
 		let sp = model.sim_res.plot_filter.species[info.p];
@@ -1575,7 +1602,7 @@ function sequence_data_bubble(cont,type)
 			bubble_input(cont,"Base-pairs:",{type:"num_basep"});
 		}
 		
-		bubble_input(cont,"Fraction observed:",{type:"frac_obs"});
+		bubble_input(cont,"Fraction observed:",{type:"frac_obs_eqn", eqn:true});
 		
 		if(add_timepoint_data_options(cont) == false) ac = undefined;
 	}
@@ -1592,6 +1619,49 @@ function sim_options()
 }
 
 
+/// Sets list of data options (for using data times) 
+function set_data_list()
+{
+	let data_list=[];
+	let check_list = [];
+	let p	= model.get_p();
+	let gen_so = model.sim_res.plot_filter.species[p].gen_source;
+	
+	for(let i = 0; i < gen_so.length; i++){
+		switch(gen_so[i].type){
+		case "Add Ind.": 
+			check_list.push({ check:false}); 
+			data_list.push({ name:gen_so[i].name, p:p, i:i, dir:"after"}); 
+			break;
+			
+		case "Remove Ind.":
+			check_list.push({ check:false}); 
+			data_list.push({ name:gen_so[i].name, p:p, i:i, dir:"before"}); 
+			break;
+		
+		case "Compartment": case "Diag. Test":
+			check_list.push({ check:false}); 
+			data_list.push({ name:gen_so[i].name, p:p, i:i, dir:"same"}); 
+			break;
+		
+		case "Move Ind.":
+		case "Transition": 
+			check_list.push({ check:false}); 
+			data_list.push({ name:gen_so[i].name+" (just before)", p:p, i:i, dir:"before"}); 
+	
+			check_list.push({ check:false}); 
+			data_list.push({ name:gen_so[i].name+" (just after)", p:p, i:i, dir:"after"}); 
+			break;
+		}
+	}
+	
+	if(check_list.length == 1) check_list[0].check = true;
+	
+	edit_source.check_list = check_list; 		
+	edit_source.data_list = data_list; 		
+}
+
+
 /// Loads up the genetic data bubble
 function sequence_data(bu)
 {
@@ -1604,29 +1674,12 @@ function sequence_data(bu)
 	
 	edit_source.time_radio = {value:"Periodic"};
 	edit_source.time_gen = "";
+	edit_source.time_gen2 = "";
 	
-	let data_list=[];
-	let check_list = [];
-	let p	= model.get_p();
-	let gen_so = model.sim_res.plot_filter.species[p].gen_source;
-	
-	for(let i = 0; i < gen_so.length; i++){
-		switch(gen_so[i].type){
-		case "Add Ind.": case "Remove Ind.": case "Move Ind.":
-		case "Compartment": case "Transition": case "Diag. Test":
-			check_list.push({ check:false}); 
-			data_list.push({ name:gen_so[i].name, p:p, i:i}); 
-			break;
-		}
-	}
-	
-	if(check_list.length == 1) check_list[0].check = true;
-	
-	edit_source.check_list = check_list; 		
-	edit_source.data_list = data_list; 		
+	set_data_list();
 	
 	edit_source.numbp = 1000;
-	edit_source.frac_obs = 1;
+	edit_source.frac_obs_eqn = create_equation("1","frac_obs_eqn");
 }
 
 

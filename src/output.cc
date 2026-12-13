@@ -108,9 +108,7 @@ void Output::init(const Input &input)
 		case INF: case EXT: lines_raw.push_back(new_lr(OUT_INF_BANNER)); break;
 		case PPC: lines_raw.push_back(new_lr(OUT_POST_SIM_BANNER)); break;
 		case DATA_SIM: case DATA_SHOW: case DATA_DEL: case DATA_CLEAR: break;
-		case TORNADO_SETUP: case TORNADO_RESULT: emsg("Not here"); break;
-		case SCAN_SETUP: case SCAN_RESULT: emsg("Not here"); break;
-		case SCAN2D_SETUP: case SCAN2D_RESULT: emsg("Not here"); break;
+		case SIM_STUDY_SETUP: case SIM_STUDY_RESULT: emsg("Not here"); break;
 		case COMPRESS: case DECOMPRESS: break;
 		case MODE_UNSET: break;
 		}
@@ -213,14 +211,14 @@ void Output::ensure_directory(const string &path) const
 	if(!op()) return;
 	
 	struct stat st;
-	if (stat(path.c_str(), &st) == -1){  	            // Directory not found
-
+	
+	if(stat(path.c_str(), &st) == -1){  	            // Directory not found
 #ifdef WINDOWS
 		int ret = mkdir(path.c_str());
 #else	
 		int ret = mkdir(path.c_str(), S_IRWXU | S_IRWXG | S_IROTH | S_IXOTH);
 #endif
-		
+	
 		if(ret == -1){
 			run_error("Error creating the directory '"+path+"'");
 		}
@@ -1857,12 +1855,15 @@ string Output::state_output(const Particle &part,	vector <string> &ind_key, Hash
 					const auto &data = ssp.inter_data[i].data;
 					
 					for(auto &row : data){
-						auto &ind = ssp.individual[row[0]];
-						auto name = get_ind_name(ind,ind_key,hash_ind);
-						ss << name << "," << tstr(row[1]) << ",";
-						if(row[2] == 1) ss << inter.diag_pos;
-						else ss << inter.diag_neg;	
-						ss << endl;
+						if(row[2] != UNSET){
+							auto &ind = ssp.individual[row[0]];
+							auto name = get_ind_name(ind,ind_key,hash_ind);
+							ss << name << "," << tstr(row[1]) << ",";
+						
+							if(row[2] == 1) ss << inter.diag_pos;
+							else ss << inter.diag_neg;	
+							ss << endl;
+						}
 					}
 					ss << endl;
 				}
@@ -2444,6 +2445,19 @@ void Output::create_sim_study(string file, string content)
 }
 
 
+/// Prints lines_raw to a file
+void Output::print_lines_raw(string file, ofstream &fout) const
+{
+	fout.open(file);
+	check_open(fout,file);
+
+	fout << "# PROCESSED USING BICI " << bici_version << endl;
+	for(const auto &lr : lines_raw){
+		fout << lr.st << endl;
+	}
+}
+
+		
 /// Generates the final outputs
 void Output::end(string file, unsigned int total_cpu)
 {
@@ -2458,7 +2472,7 @@ void Output::end(string file, unsigned int total_cpu)
 	if(com_op == true){
 		cout << "<<OUTPUT FILE>>" << endl;
 		if(mpi.core == 0){
-			cout << "# PROCESSED USING BICI " << bici_version << endl;
+			cout << "# PROCESSED USING BICI " << bici_version << " ----- " << get_time_stamp() << endl;
 			for(const auto &lr : lines_raw){
 				cout << lr.st << endl;
 			}
@@ -2467,13 +2481,7 @@ void Output::end(string file, unsigned int total_cpu)
 
 	ofstream fout;
 	if(com_op == false && op()){
-		fout.open(file);
-		check_open(fout,file);
-
-		fout << "# PROCESSED USING BICI " << bici_version << endl;
-		for(const auto &lr : lines_raw){
-			fout << lr.st << endl;
-		}
+		print_lines_raw(file,fout);
 	}
 
 	if(!model.data_mode()){
@@ -3690,7 +3698,7 @@ void Output::final_memory_usage() const
 
 
 /// Creates a unique file name from a root 
-string Output::create_filename(string root) const 
+string Output::create_filename(string root)
 {
 	auto i = 1u;
 	while(true){
@@ -3703,7 +3711,10 @@ string Output::create_filename(string root) const
 			if(fi == na) fl = true;
 		}
 		
-		if(fl == false) return na;
+		if(fl == false){
+			all_files.push_back(na);
+			return na;
+		}
 		
 		i++;
 	}
@@ -3995,7 +4006,7 @@ void Output::change_sim_value(string param_name, double value)
 		}
 	}
 	
-	run_error("There was a problem changing the parameter value");
+	run_error("There is a problem changing the parameter value");
 }
 
 

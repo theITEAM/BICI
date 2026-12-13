@@ -1,17 +1,142 @@
 "use strict";
 // Functions which evaluate equations
 
-const LEFTBRACKET=0, RIGHTBRACKET=1, FUNCDIVIDE=2, ADD=3, TAKE=4, MULTIPLY=5, DIVIDE=6, REG=7, TIME=11, NUMERIC=15, EXPFUNC=16, SINFUNC=17, COSFUNC=18, LOGFUNC=19, POWERFUNC=20, THRESHFUNC=21, UBOUNDFUNC=22, STEPFUNC=23, MAXFUNC=24, MINFUNC=25, ABSFUNC=26, SQRTFUNC=27, SIGFUNC=28;
+const LEFTBRACKET=0, RIGHTBRACKET=1, FUNCDIVIDE=2, ADD=3, TAKE=4, MULTIPLY=5, DIVIDE=6, REG=7, TIME=11, NUMERIC=15, EXPFUNC=16, SINFUNC=17, COSFUNC=18, LOGFUNC=19, POWERFUNC=20, THRESHFUNC=21, UBOUNDFUNC=22, STEPFUNC=23, MAXFUNC=24, MINFUNC=25, ABSFUNC=26, SQRTFUNC=27, SIGFUNC=28, SPLINE=29;
+
+const LINEAR_SPL=0, SQUARE_SPL=1, CUBICPOS_SPL=2, CUBIC_SPL=3;
+
 
 /// Calculates an equation based on a text string
-function equation_calculate(te,t)
+function equation_calculate(te,t,details)
 {
 	te = String(te);
 	let eqn = setup_eqn(te);
 	
-	if(eqn.err == true) return 0;
+	if(eqn.err == true){
+		error(eqn.msg);
+		return 0;
+	}
+	
+	return calculate(eqn,t,details);
+}
+
+
+/// This provides an algorithm for solving cubic splines
+function solve_cubic_spline(x,val,type)
+{
+	let cspl = { type:type};
+	
+	let f = copy(val);
+	let n = x.length-1;
+	
+	if(type == CUBICPOS_SPL){
+		for(let i = 0; i <= n; i++){
+			if(f[i] <= 0){
+				return "For a 'Cubic +ve' spline all knot values must be positive";
+			}
+			
+			f[i] = Math.log(f[i]);
+		}
+	}
+	
+	let h=[], al=[], I=[], mu=[], z=[], a=[], b=[], c=[], d=[];
+	
+	for(let i = 0; i < n; i++){
+		a[i] = f[i];
+		h[i] = x[i+1]-x[i];
+	}
+	
+	for(let i = 1; i < n; i++){
+		al[i] = (3/h[i])*(f[i+1] - f[i]) - (3/h[i-1])*(f[i] - f[i-1]);
+	}
+	
+	I[0] = 1; mu[0] = 0; z[0] = 0;
+	
+	for(let i = 1; i < n; i++){
+		I[i] = 2*(x[i+1]-x[i-1]) - h[i-1]*mu[i-1];
+		mu[i] = h[i]/I[i];
+		z[i] = (al[i]-h[i-1]*z[i-1])/I[i];
+	}
+	
+	for(let j = n-1; j >= 0; j--){
+		let cne = 0.0; if(j < n-1) cne = c[j+1];
+		c[j] = z[j] - mu[j]*cne;
+		b[j] = ((f[j+1]-f[j])/h[j]) - ((h[j]*(cne+2*c[j])/3));
+		d[j] = (cne-c[j])/(3*h[j]);
+	}
+	
+	cspl.x = x; cspl.a = a; cspl.b = b; cspl.c = c; cspl.d = d;
+	
+	return cspl;
+}
+
+
+/// Calculates a cubic spline from 
+function calculate_cubic_spline(xf,cspl) 
+{
+	let x = cspl.x;
+	 
+	if(xf < x[0]) return "Value '"+xf+"' outside of spline range";
+	
+	let i = 0;
+	while(i+1 < x.length && x[i+1] < xf) i++;
+	
+	if(i+1 == x.length) return "Value '"+xf+"' outside of spline range";
+	
+	let dx = xf-x[i];
+	
+	let val = cspl.a[i] + cspl.b[i]*dx + cspl.c[i]*dx*dx + cspl.d[i]*dx*dx*dx;
+	
+	if(cspl.type == CUBICPOS_SPL) return Math.exp(val);
+	return val;
+}
+
+
+/// Calculates a spline value
+function calc_spline(t,emb,details)
+{
+	let knots = emb.knots;
+	let value = emb.value;
+	
+	let times = [];
+	for(let i = 0; i < knots.length; i++){
+		let va = knots[i];
+		if(va == "start") times.push(details.t_start);
+		else{
+			if(va == "end") times.push(details.t_end);
+			else{
+				times.push(Number(va));
+			}
+		}
+	}
+	
+	switch(emb.spline){
+	case LINEAR_SPL:
+		{	
+			let i = 0; while(i+1 < times.length && t > times[i+1]) i++;
+			if(i+1 == times.length) return "Time '"+t+"' not within spline range";
+			
+			let f = (t-times[i])/(times[i+1]-times[i]);
+			return value[i]*(1-f)+value[i+1]*f;
+		}
+		break;
 		
-	return calculate(eqn,t);
+	case SQUARE_SPL:
+		{	
+			let i = 0; while(i+1 < times.length && t >= times[i+1]) i++;
+			return value[i];
+		}
+		break;
+		
+	case CUBICPOS_SPL:
+	case CUBIC_SPL:
+		{
+			let cspl = solve_cubic_spline(times,value,emb.spline);
+			if(typeof(cspl) == "string") return cspl;
+			return calculate_cubic_spline(t,cspl); 	
+		}	
+		break;
+	}
 }
 
 
@@ -28,6 +153,7 @@ function setup_eqn(te)
 	let eqn;
 
 	let op = extract_operations(te);
+	
 	if(typeof op == "string") return err(op)
 	else{
 		if(false) print_operations(op);
@@ -160,8 +286,30 @@ function extract_operations(te)
 				}
 				
 				if(doneflag == false){
-					return "Problem with equation '"+te+"'. The character '"+ch+"' is not expected.";
+					if(i+1 < te.length && te.substr(i,2) == "〈〈"){   // Embedded parameters
+						let ist = i;
+						while(i < te.length && te.substr(i,1) != "〉") i++;
+		
+						if(i+1 >= te.length && te.substr(i,1) != "〉〉"){
+							return "Problem with equation '"+te+"'. The embedded expression must be terminated by '〉〉'";
+						}
+			
+						let cont = te.substr(ist+2,i-(ist+2));
+			
+						let emb = text_to_embedded(cont);
+						if(typeof(emb) == "string") return "Problem with equation '"+te+"'. "+emb;
+			
+						if(emb.time_dep){
+							op.push({type:SPLINE, emb:emb}); 
+						}
+						else{
+							op.push({type:NUMERIC, constant:emb.value}); 
+						}
+						doneflag = true;
+						i++;
+					}
 				}
+			
         if(doneflag == false){
 					return "Problem with equation '"+te+"'. The character '"+ch+"' is not expected.";
 				}					
@@ -216,6 +364,7 @@ function print_operations(op)
 			case DIVIDE: st += "/"; break;
       case REG: st += "R"+op[i].num; break;
       case NUMERIC: st += "numeric"+op[i].constant; break;
+			case SPLINE: st += "spline"+op[i].emb.name; break;
 			case TIME: st += "time"; break;
 		}
     st += " ";
@@ -276,7 +425,7 @@ function create_eqn(op)
 				}
 				break;
 				
-			case REG: case NUMERIC: case TIME: 
+			case REG: case NUMERIC: case TIME: case SPLINE:
 				if(optype(op,i-1,LEFTBRACKET) && optype(op,i+1,RIGHTBRACKET) && !is_func(op,i-2)){
 					i--;
 					op[i] = op[i+1];
@@ -371,6 +520,7 @@ function print_eqn(eqn)
 			switch(it.type){
 			case REG: st += "R"+it.num; break;
 			case NUMERIC: st += it.constant; break;
+			case SPLINE: st += "spline"; break;
 			case TIME: st += "time"; break;
 			default: error("Eq problem2"); break;
 			}
@@ -410,6 +560,7 @@ function print_eqn(eqn)
   switch(ans.type){
     case REG: an += "R"+ans.num; break;
 		case NUMERIC: an += ans.constant; break;
+		case SPLINE: an += "spline"; break;
 		case TIME: an += "time"; break;
 		default: error("Eq problem3: "+ans.type); break;
   }
@@ -454,7 +605,7 @@ function quant(op,i)
 {
   if(i < 0 || i >= op.length) return false;
   switch(op[i].type){
-	case REG: case NUMERIC: case TIME: return true;
+	case REG: case NUMERIC: case SPLINE: case TIME: return true;
   default: return false;
 	}
 }
@@ -500,9 +651,17 @@ function prio(op,i)
 /// Copies with minus signs which don't have a number before them
 function minus_sign_adjust(te)
 {
+	let within_embed = false;
+	
   let i = 0;                                             
   while(i < te.length){
-    if(te.substr(i,1) == "-"){
+		if(i+1 < te.length){
+			let two = te.substr(i,2);
+			if(two == "〈〈") within_embed = true;
+			if(two == "〉〉") within_embed = false;
+		}
+		
+    if(te.substr(i,1) == "-" && within_embed == false){
       if(i == 0 && te.substr(i,1) == "-") te = "0"+te;
       else{
         if(te.substr(i-1,1) == "(" || te.substr(i-1,1) == "|") te = te.substr(0,i)+"0"+te.substr(i);
@@ -613,10 +772,12 @@ function calculate_operation(op,num)
 
 
 /// Calculates the value for an equation
-function calculate(eqn,t) 
+function calculate(eqn,t,details) 
 {
  	let regcalc=[];
 
+	let warn = "";
+	
 	let calc = eqn.calc;
   for(let i = 0; i < calc.length; i++){
 		let ca = calc[i];
@@ -632,21 +793,41 @@ function calculate(eqn,t)
 			switch(it.type){
 				case REG: num[j] = regcalc[it.num]; break;
 				case NUMERIC: num[j] = it.constant; break;
+				case SPLINE:
+					{
+						let val = calc_spline(t,it.emb,details); 
+						if(typeof(val) == "string") warn = val; 
+						else num[j] = val;
+					}
+					break;
 				case TIME: num[j] = t; break;
-				default: alert_help("Equation error","Code3"); break;
+				default: warn = "Code3"; break;
 			}
 		}
-
+		
+		if(warn != "") break;
+		
 	  regcalc[ca.reg_store] = calculate_operation(ca.op,num);
 	}
 
-	let ans	= eqn.ans;
-  switch(ans.type){
-    case REG: return regcalc[ans.num];
-    case NUMERIC: return ans.constant;
-		case TIME: return t;
-		default: alert_help("Equation error","Code 4"); return UNSET;
-  }
+	if(warn == ""){
+		let ans	= eqn.ans;
+		switch(ans.type){
+			case REG: return regcalc[ans.num];
+			case NUMERIC: return ans.constant;
+			case SPLINE:
+				{
+					let val = calc_spline(t,ans.emb,details); 
+					if(typeof(val) == "string") warn = val;
+					else return val;
+				}
+				break;
+			case TIME: return t;
+			default: break;
+		}
+	}
+	
+	alert_help("Equation error","A problem has occured calculating equation '"+eqn.te+"'.\n"+warn); 
 }
 
 

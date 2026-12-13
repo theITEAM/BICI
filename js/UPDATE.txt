@@ -1,5 +1,34 @@
 ssh gaia.bioss.ac.uk
 
+CHRIS
+- Systematially tested all the simulated data types within the interface and core code.
+- Allow for embedded parameters and splines under simulation, e.g. F1.5 〈〈a|0.5|uniform(0,1)〉〉+〈〈b|0.3|uniform(0,1)〉〉×cos(0.03×t)
+- Incorprated time varaition in fractional observations
+- Added model description to reports
+- Got report content on non-graph pages not trucated
+- Under simulation study, check that time span for sim and inf are the same (correct if not the case and provide a warning)
+- Under simulation study, enforce only one simulation (otherwise computationally wasteful)
+- Corrected bug whereby models with transmision tree could not have inference extended 
+- Corrected mistake in relation to time varying observation probability of transition data
+- Corrected problem with equation simpification algoritm
+- Corrected error in example F1.5
+- Corrected error extracting diagnostic test data from test-and-cull 
+- Made improvement in how data sources are described
+- Updated manual to describe reports and 2d scan plots
+- Allow for different visualisation of 2d scan plot (e.g. 'x-cut' which shows cross section from the 3d surface).
+- "Blocking" within simulation studies has been added
+- The ability to use queued HPC in simulation studies has been added ("through "hpc-script")
+- Corrected issue with doing simulation study when fraction of observations is zero
+- Get simulation from data times working in interface and core core (e.g. data-times="inf+,rec-")
+- Sorted out issue with videos not exporting (due to width not being a muutiple of two when trimming implemented)
+- Added timestamp into BICI script and uses when creating reports.
+
+
+
+ F1.5 not working <<
+F1.9 not working
+
+
 GRANT
 - Corrected problem when parameter is removed from model for reasons of numerical efficiency (e.g. \beta*{I}+0*m)
 

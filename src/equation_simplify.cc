@@ -76,12 +76,12 @@ void Equation::simplify_operations(vector <EqItem> &op)
 						}
 					}
 					break;
-			 
+	
 				case NUMERIC:
 					if(i+2 < imax){
 						switch(op[i+1].type){
 						case ADD:
-							if(op[i+2].type == NUMERIC){
+							if(op[i+2].type == NUMERIC && !(i > 0 && (op[i-1].type == MULTIPLY || op[i-1].type == DIVIDE))){
 								auto sum = constant.value[op[i].num];
 								auto ist = i;
 								while(ist+2 < op.size() && op[ist+1].type == ADD && op[ist+2].type == NUMERIC && !(ist+3 < op.size() && (op[ist+3].type == MULTIPLY || op[ist+3].type == DIVIDE))){
@@ -321,7 +321,7 @@ void Equation::simplify_operations(vector <EqItem> &op)
 		}
 		
 		change2 = false;
-		if(true){    // Looks to remove brackets
+		if(false){    // Looks to remove brackets
 			vector <EqItem> op_new;
 		
 			auto i = 0u;
@@ -389,7 +389,7 @@ void Equation::simplify_operations(vector <EqItem> &op)
 		}
 	
 		change3 = false;
-		if(true){    // Looks to multiply out brackets a*(b+c) = (a*b+a*c). For popcomb
+		if(false){    // Looks to multiply out brackets a*(b+c) = (a*b+a*c). For popcomb
 			// Works out which elements are within the sum
 			vector <bool> within_sum;
 			

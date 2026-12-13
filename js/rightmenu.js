@@ -11,6 +11,28 @@ function right_menu_buts(lay)
 		if(model.sim_study_data.length <= 1){ ac_left = undefined; ac_right = undefined;}
 		lay.add_button({x:x, y:y, dx:dx, dy:dy, type:"LeftButton", ac:ac_left});
 		lay.add_button({x:x+dx+1, y:y, dx:dx, dy:dy, type:"RightButton", ac:ac_right});
+		
+		let gr = model.sim_study_data[inter.sim_study_num];
+		
+		if(gr.layer_list != undefined){
+			add_filter("View",4,inter.scan_view,inter.scan_view.pos,lay);
+			
+			switch(inter.scan_view.te){
+			case "2d plot":
+				if(gr.layer_list.length > 1){
+					param_list("LAYER",gr.layer_sel,gr.layer_list,lay,8); 
+				}
+				break;
+				
+			case "x-cut select":
+				param_list("y value",gr.x_cut_set_sel,gr.x_cut_set_list,lay,8); 
+				break;
+		
+			case "y-cut select":
+				param_list("x value",gr.y_cut_set_sel,gr.y_cut_set_list,lay,8); 
+				break;
+			}
+		}
 		return;
 	}
 
@@ -654,9 +676,11 @@ function rightmid_menu_buts(lay)
 
 
 /// Generates a list of parameters
-function param_list(title,rad,list,lay)
+function param_list(title,rad,list,lay,shy)
 {
 	let cy = 0;
+	
+	if(shy != undefined) cy += shy;
 	
 	if(title != ""){
 		let si = 0.8;

@@ -273,6 +273,14 @@ void StateSpecies::implement_test_and_cull(unsigned int index, double tdiv, cons
 	auto cl = inter.cl;
 	const auto &Sec = inter.Se_comp;
 	const auto &Spe = inter.Sp;
+	auto frac = calculate(inter.frac_eqn,ti,popcomb_t);
+	
+	if(frac < 0 || frac > 1){
+		auto eq_te = eqn[inter.frac_eqn.eq_ref].te_raw;
+		if(frac < 0) run_error("The observation fraction equation '"+eq_te+"' became negative"); 
+		if(frac > 1) run_error("The observation fraction equation '"+eq_te+"' became greater than one"); 
+	}
+	
 	auto pos = inter.diag_pos;
 	auto neg = inter.diag_neg;
 	auto dt = inter.time_gap/model.details.dt;
@@ -294,12 +302,17 @@ void StateSpecies::implement_test_and_cull(unsigned int index, double tdiv, cons
 			auto ci = cgl.cla_comp[cl];
 
 			auto res = 0u;
-					
-			if(Sec[ci].on){
-				if(ran() < Se[ci]) res = 1; else res = 0;
+			
+			if(ran() < frac){				
+				if(Sec[ci].on){
+					if(ran() < Se[ci]) res = 1; else res = 0;
+				}
+				else{
+					if(ran() < Sp) res = 0; else res = 1;
+				}
 			}
 			else{
-				if(ran() < Sp) res = 0; else res = 1;
+				res = UNSET;
 			}
 			
 			vector <double> row;

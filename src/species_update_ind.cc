@@ -1216,7 +1216,10 @@ void StateSpecies::recalc_markov_value(unsigned int ee, unsigned int ti, unsigne
 					
 				auto value = dt*value_para[i];
 				if(value < 0){
-					emsg("Markov equation has become negative2");
+					if(value < -TINY){
+						add_alg_warn("Markov equation has become negative: "+tstr(value));
+					}
+					value = 0;
 				}
 				
 				auto dLi = -(value-val)*di.indfac_int;

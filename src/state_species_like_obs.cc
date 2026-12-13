@@ -31,7 +31,7 @@ vector <double> StateSpecies::calculate_obs_eqn(const vector <unsigned int> &lis
 vector <double> StateSpecies::likelihood_obs_ind(const vector <unsigned int> &list, double &like_ch)
 {	
 	vector <double> store;
-	
+
 	if(mode == SIM) return store;
 		
 	double t_end = T;
@@ -99,6 +99,7 @@ double StateSpecies::likelihood_unobs_trans_ind(unsigned int i) const
 	for(const auto &ev : ind.ev){
 		if(!ev.observed){
 			auto ti = get_ti(ev.tdiv);
+	
 			const auto &oter = sp.obs_trans_eqn_ref[ev.tr_gl][ti];
 			for(auto m : oter){
 				Li += obs_trans_eqn_value[m][ti];
@@ -114,6 +115,7 @@ double StateSpecies::likelihood_unobs_trans_ind(unsigned int i) const
 bool StateSpecies::inconsistent(unsigned int i) const 
 {
 	auto Li = Li_obs_ind[i] + likelihood_unobs_trans_ind(i);
+
 	if(Li < LI_WRONG/2) return true;
 	return false;
 }
@@ -376,7 +378,7 @@ double StateSpecies::like_trans_prob_obs(unsigned int tr, const ObsData &ob) con
 	
 	if(val == 0) return LI_WRONG;
 	else{
-		if(val < 0) emsg("Compartment observational likelihood has become negative"); 
+		if(val < 0) emsg("Transition observational likelihood has become negative"); 
 		return log(val);
 	}						
 }
@@ -401,7 +403,10 @@ double StateSpecies::like_comp_obs(unsigned int c, const ObsData &ob) const
 				if(val != 1){
 					if(val == 0) return LI_WRONG;
 					else{
-						if(val < 0) emsg("Compartment observational likelihood has become negative"); 
+						if(val < 0){	
+							auto te = sp.obs_eqn_text(ob.obs_eqn_ref[sp.comp_gl[c].cla_comp[ob.cl]],model.eqn); 
+							emsg("Compartment observational likelihood has become negative. This comes from equation '"+te+"'"); 
+						}
 						return log(val);
 					}						
 				}
@@ -435,7 +440,10 @@ double StateSpecies::like_ind_init_obs(unsigned int c, unsigned int entref) cons
 			}
 			else{
 				auto val = obs_eqn_value[ent_cl.obs_eqn_ref[cc]];
-				if(val < 0) emsg("Initial compartment observational likelihood has become negative"); 
+				if(val < 0){
+					auto te = sp.obs_eqn_text(ent_cl.obs_eqn_ref[cc],model.eqn); 
+					emsg("Initial compartment observational likelihood has become negative. This comes from equation '"+te+"'"); 
+				}
 				prob *= val;
 			}
 		}
@@ -621,7 +629,6 @@ vector <double> StateSpecies::likelihood_unobs_trans(unsigned int e, const vecto
 	else{
 		for(auto ti : list){
 			auto val = 1 - eq.calculate_no_popcomb(ti,precalc);	
-		
 			if(val < TINY) log_val = LI_WRONG;
 			else{
 				if(val > 1) emsg("Trans prob out of range");

@@ -57,6 +57,8 @@ DataSim::DataSim(Model &model, Output &output, bool sup_) : model(model), output
 /// Performs a simulation of a data source
 void DataSim::run(string data_sim_line, unsigned int sim_sel, bool &replace_data)
 {
+	data_sim_line = exchange_terminal_times(data_sim_line);
+	
 	data_sim_line_store = data_sim_line;
 	
 	State state(model);
@@ -152,7 +154,7 @@ void DataSim::run(string data_sim_line, unsigned int sim_sel, bool &replace_data
 	
 		// Deletes any existing definitions
 		if(existing.size() > 0) replace_data = true;
-			
+	
 		for(auto k : existing){
 			const auto &so = sp.source[k];
 			output.delete_command(so.name,so.line_num,false);
@@ -208,8 +210,18 @@ void DataSim::run(string data_sim_line, unsigned int sim_sel, bool &replace_data
 	}
 	else{
 		auto name = get_tag_value("name"); 	
-		if(name == "") get_default_name(name,cname);
+		auto def_name = false;
+		if(name == ""){ get_default_name(name,cname); def_name = true;}
 		if(name == "") cannot_find_tag(); 
+			
+		// Sees if there is already a data source with that name
+		if(!def_name){
+			for(const auto &so : sp.source){
+				if(so.name == name){
+					error("There is already a data source with the name '"+name+"'");
+				}
+			}
+		}
 			
 		string te="";
 		
@@ -232,7 +244,7 @@ void DataSim::run(string data_sim_line, unsigned int sim_sel, bool &replace_data
 		case POP_DATA: pop_data_sim(p,state,tab); break; 
 		case POP_TRANS_DATA: pop_trans_data_sim(p,state,tab); break; 
 		case IND_EFFECT_DATA: ind_effect_data_sim(p,state,tab); break; 
-		case IND_GROUP_DATA: ind_group_data_sim(p,tab); break; 
+		case IND_GROUP_DATA: ind_group_data_sim(p,state,tab); break; 
 		case GENETIC_DATA: genetic_data_sim(state,tab); break;
 		case WAIFW_DATA: waifw_data_sim(state,tab); break;
 		default: emsg("Simulation prob"); break;
@@ -302,10 +314,70 @@ void DataSim::run(string data_sim_line, unsigned int sim_sel, bool &replace_data
 /// Adds in any prior for observation parameters
 void DataSim::add_param_val_prior()
 {		
+	// Deletes any existing parameter 
+	vector <AllParam> del_par;
+	for(const auto &pvp : param_val_prior){
+		if(!pvp.not_add){	
+			for(const auto &allp : model.all_param){
+				if(allp.name == pvp.name){ del_par.push_back(allp); break;}
+			}
+		}
+	}
+	
+	if(del_par.size() > 0){
+		stringstream ss;
+		ss << "The parameter";
+		if(del_par.size() > 1) ss << "s ";
+		else ss << " ";
+		
+		for(auto k = 0u; k < del_par.size(); k++){
+			const auto &allp = del_par[k];
+			if(k > 0) ss << ", ";
+			ss << allp.name;
+			if(allp.time_dep) ss << "(t)";
+		}
+		
+		if(del_par.size() > 1) ss << " are ";
+		else ss << " is ";
+		
+		ss << "already in the script. Is it OK to replace?";
+		
+		auto res = model.question(ss.str());
+	
+		if(res == false){
+			cout << "Terminated" << endl; 
+			exit (EXIT_FAILURE);
+		}
+			
+		for(const auto &allp : del_par){
+			output.delete_command(allp.name,allp.line_num,false);
+		}
+	}
+
 	bool replace_data;
 	for(const auto &pvp : param_val_prior){
-		auto line = "param name=\""+pvp.name+"\" value=\""+tstr(pvp.val)+"\" prior=\""+pvp.prior+"\"";
-		output.insert_command("",UNSET,PARAM_BANNER,"# OUTPUT",line,"","",replace_data); 
+		if(!pvp.not_add){
+			auto line = "param name=\""+pvp.name;
+			if(pvp.time_vari) line += "(t)";
+			line += "\""; 
+			
+			if(pvp.time_vari){	
+				line += " knot-times=\""+pvp.knot_times+"\"";
+				
+				switch(pvp.spline_type){
+				case LINEAR_SPL: break;
+				case SQUARE_SPL: line += " spline-type=\"square\""; break;
+				case CUBICPOS_SPL: line += " spline-type=\"cubic +ve\""; break;
+				case CUBIC_SPL: line += " spline-type=\"cubic\""; break;
+				}
+			}
+			else{
+				line += " value=\""+tstr(pvp.val)+"\"";
+			}
+			if(pvp.prior != "") line += " prior=\""+pvp.prior+"\"";
+			
+			output.insert_command("",UNSET,PARAM_BANNER,"# OUTPUT",line,"","",replace_data); 
+		}
 	}
 }
 
@@ -383,7 +455,7 @@ void DataSim::warning(string msg) const
 	cout << "\033[0m";
 	cout << data_sim_line_store << endl;
 				
-	cout << "\033[35m" << "WARNING:";
+	cout << "\033[35m" << "WARNING: ";
 	cout << "\033[0m";
 	cout << msg;
 	cout << endl;
@@ -409,7 +481,7 @@ void DataSim::error(string msg) const
 	}
 	cout << "': ";
 	cout << "\033[0m";
-	cout << data_sim_line_store << endl;
+	cout << add_escape_char(data_sim_line_store) << endl;
 				
 	cout << "\033[31m" << "ERROR: ";
 	cout << "\033[0m";
@@ -553,11 +625,17 @@ void DataSim::del(string data_sim_line)
 	auto dsl = data_sim_line;
 	
 	if(dsl == "all"){
+		vector <unsigned int> par_delete;
+		
 		vector <IndRef> list;
 		for(auto p = 0u; p < model.nspecies; p++){
 			const auto &sp = model.species[p];
 			for(auto i = 0u; i < sp.source.size(); i++){
 				const auto &so = sp.source[i];
+				
+				for(auto th : so.param_list){
+					add_to_vec(par_delete,th);
+				}
 				
 				switch(so.cname_raw){
 				case INIT_POP: case ADD_POP: case REMOVE_POP: 
@@ -578,18 +656,32 @@ void DataSim::del(string data_sim_line)
 			}
 		}
 		
-		if(list.size() == 0) error("There was no inference data to delete");
+		if(list.size() == 0) error("There is no inference data to delete");
 		else{
-			auto res = model.question("Are you sure you want to delete all inference data?");
+			string te = "Are you sure you want to delete all inference data?";
+			if(par_delete.size() > 0) te += " (Note, due to the data containing observation process parameters any inferred state information is also deleted.)";
+			
+			auto res = model.question(te);
 			
 			if(res == false){
 				cout << "Terminated" << endl; 
 				exit (EXIT_FAILURE);
 			}
 			
+			// Deletes any observation parameters
+			for(auto th : par_delete){ 
+				output.delete_command("param",model.param[th].line_num,false);
+			}
+
+			// Deletes data command
 			for(const auto &po : list){
 				const auto &so = model.species[po.p].source[po.i];
 				output.delete_command(so.name,so.line_num,false);
+			}
+			
+			// Deletes state information (if required)
+			if(par_delete.size() > 0){
+				clear("inf",true); clear("post-sim",true);
 			}
 		}
 	}
@@ -647,7 +739,20 @@ void DataSim::del(string data_sim_line)
 		
 		{
 			const auto &so = model.species[pos[0].p].source[pos[0].i];
+				
+				// Deletes any observation parameters
+			for(auto th : so.param_list){ 
+				output.delete_command("param",model.param[th].line_num,false);
+			}
+		
 			output.delete_command(so.name,so.line_num,true);
+			
+			// Deletes state information (if required)
+			if(so.param_list.size() > 0){
+				cout << "Because this data source contained observation parameters, it was necesary to delete inferred state information." << endl;
+				clear("inf",true);
+				clear("post-sim",true);
+			}
 		}
 	}
 }
@@ -1012,7 +1117,7 @@ vector <double> DataSim::get_comp_prob(const Filter &cf, double tdiv, unsigned i
 				auto probc_str = cf.cla[cl].comp_prob_str[c];
 								
 				string err;
-				auto probc = model.calculate_equation(probc_str,tdiv,err);
+				auto probc = calculate_equation(probc_str,tdiv,err);
 				if(err != ""){
 					error("An error was generated for filter '"+probc_str+"': "+err);
 				}
@@ -1050,7 +1155,7 @@ vector <double> DataSim::get_tr_prob(const vector <string> &trans_filt, double t
 		auto str = trans_filt[tr];
 		
 		string err;
-		auto prob = model.calculate_equation(str,tdiv,err);
+		auto prob = calculate_equation(str,tdiv,err);
 		if(err != ""){
 			error("An error was generated for filter '"+str+"': "+err);
 		}
@@ -1359,25 +1464,28 @@ vector <double> DataSim::get_times()
 
 
 /// Gets the fraction of observations
-double DataSim::get_frac()
+string DataSim::get_frac() 
 {
-	auto frac = get_tag_value("frac"); 
-	auto fr = 1.0;
-	if(frac != ""){
-		fr = number(frac);
-		if(fr == UNSET){
-			error("In 'frac' the value '"+frac+"' is not a number");
-		}
-		
-		if(fr < 0 || fr > 1){
-			error("In 'frac' the value '"+frac+"' must be a number between 0 and 1, inclusive");
-		}
-	}
+	auto frac_str = get_tag_value("frac"); 
+	if(frac_str == "") frac_str = "1";
 	
-	return fr;
+	get_obs_param(frac_str,false,true);
+
+	return frac_str;
 }
 
 
+/// Calculates fraction observed
+double DataSim::calculate_fraction(string fr_str, double tdiv) const
+{
+	string err;
+	auto fr = calculate_equation_zero_one(fr_str,tdiv,err);
+	if(err != "") error("Problem calculating fraction '"+fr_str+"': "+err);
+
+	return fr;
+}
+			
+			
 /// Simulates compartmental data
 void DataSim::comp_data_sim(unsigned int p, const State &state, Table &tab)
 {
@@ -1400,22 +1508,26 @@ void DataSim::comp_data_sim(unsigned int p, const State &state, Table &tab)
 		if(acc <= 0 || acc > 1) error("In 'ac' the value '"+accu+"' must be a number between 0 and 1");
 	}
 	
-	auto fr = get_frac();
+	auto fr_str = get_frac();
+
+	auto ind_times = get_ind_times(state);
 	
-	auto tims = get_times();
-		
 	tab.heading.push_back("ID");
 	tab.heading.push_back("t");
 	tab.heading.push_back(name);
 	
 	const auto &ssp = state.species[p];
 	
-	for(const auto &ind : ssp.individual){
+	for(auto i = 0u; i < ssp.individual.size(); i++){
+		const auto &ind = ssp.individual[i];
+	
+		const auto &tims = ind_times[p][i];
 		for(auto k = 0u; k < tims.size(); k++){
-			if(ran() < fr){	
-				auto t = tims[k];
-				auto tdiv = model.calc_tdiv(t);
-			 
+			auto tdiv = tims[k];
+		
+			auto fr = calculate_fraction(fr_str,tdiv);
+
+			if(ran() < fr){	 
 				auto c = UNSET;
 				auto e = 0u; 
 				while(e < ind.ev.size() && ind.ev[e].tdiv <= tdiv){
@@ -1427,7 +1539,7 @@ void DataSim::comp_data_sim(unsigned int p, const State &state, Table &tab)
 			
 				vector <string> row;	
 				row.push_back(ind.name);
-				row.push_back(tstr(t));
+				row.push_back(tstr(model.calc_t(tdiv)));
 				
 				if(c == UNSET){
 					te = "!";
@@ -1523,10 +1635,10 @@ void DataSim::trans_data_sim(unsigned int p, const State &state, Table &tab)
 	}
 	
 	string errmsg;
-	auto cf = sp.set_comp_filt_raw(filter_str,UNSET,LOWER_UPPER_BOUND,errmsg);
+	auto cf = sp.set_comp_filt_raw(filter_str,UNSET,NO_BOUND,errmsg);
 	if(errmsg != "") error("In 'filter' problem with value '"+filter_str+"'");
 	
-	auto trans_filt = sp.set_trans_filt(cl_sel,trans,LOWER_UPPER_BOUND,errmsg);
+	auto trans_filt = sp.set_trans_filt(cl_sel,trans,NO_BOUND,errmsg);
 	if(errmsg != "") error("In 'trans' problem with value '"+trans+"'");
 	
 	tab.heading.push_back("ID");
@@ -1546,9 +1658,10 @@ void DataSim::trans_data_sim(unsigned int p, const State &state, Table &tab)
 					const auto &tra = sp.tra_gl[ev.tr_gl];
 					auto tr = tra.tr;
 					auto prob_str = trans_filt[tr];
-					
+				
 					string err;
-					auto prob = model.calculate_equation_zero_one(prob_str,tdiv,err);
+					auto prob = calculate_equation_zero_one(prob_str,tdiv,err);
+					
 					if(err != ""){
 						error("An error was generated for filter '"+prob_str+"': "+err);
 					}
@@ -1565,7 +1678,7 @@ void DataSim::trans_data_sim(unsigned int p, const State &state, Table &tab)
 								auto probc_str = cf.cla[cl].comp_prob_str[ci];
 								
 								string err;
-								auto probc = model.calculate_equation_zero_one(probc_str,tdiv,err);
+								auto probc = calculate_equation_zero_one(probc_str,tdiv,err);
 								if(err != ""){
 									error("An error was generated for filter '"+probc_str+"': "+err);
 								}
@@ -1616,9 +1729,9 @@ void DataSim::test_data_sim(unsigned int p, const State &state, Table &tab)
 	
 	auto cl = dts.cl;
 			
-	auto fr = get_frac();
+	auto fr_str = get_frac();
 	
-	auto tims = get_times();
+	auto ind_times = get_ind_times(state);
 	
 	tab.heading.push_back("ID");
 	tab.heading.push_back("t");
@@ -1626,12 +1739,16 @@ void DataSim::test_data_sim(unsigned int p, const State &state, Table &tab)
 
 	const auto &ssp = state.species[p];
 	
-	for(const auto &ind : ssp.individual){
+	for(auto i = 0u; i < ssp.individual.size(); i++){
+		const auto &ind = ssp.individual[i];
+	
+		const auto &tims = ind_times[p][i];
 		for(auto k = 0u; k < tims.size(); k++){
-			if(ran() < fr){	
-				auto t = tims[k];
-				auto tdiv = model.calc_tdiv(t);
-				
+			auto tdiv = tims[k];
+			
+			auto fr = calculate_fraction(fr_str,tdiv);
+			
+			if(ran() < fr){		
 				auto c = UNSET;
 				auto e = 0u; 
 				while(e < ind.ev.size() && ind.ev[e].tdiv <= tdiv){
@@ -1648,15 +1765,14 @@ void DataSim::test_data_sim(unsigned int p, const State &state, Table &tab)
 					if(dts.comp[ci].on){
 						string err;
 						auto Se_str = dts.comp[ci].Se_str;
-						auto Se = model.calculate_equation(Se_str,tdiv,err);
-					
+						auto Se = calculate_equation_zero_one(Se_str,tdiv,err);
 						if(err != "") error("Problem with sensitivity '"+Se_str+"': "+err);
 							
 						if(ran() < Se) res = pos; else res = neg;
 					}
 					else{
 						string err;
-						auto Sp = model.calculate_equation(Sp_str,tdiv,err);
+						auto Sp = calculate_equation_zero_one(Sp_str,tdiv,err);
 						if(err != "") error("Problem with specificity '"+Sp_str+"': "+err);
 						
 						if(ran() < Sp) res = neg; else res = pos;
@@ -1680,10 +1796,11 @@ void DataSim::pop_data_sim(unsigned int p, const State &state, Table &tab)
 	const auto &sp = model.species[p];
 	
 	auto filter_str = get_tag_value("filter");
+ 
 	get_obs_param(filter_str,false);
 	
 	string errmsg;
-	auto cf = sp.set_comp_filt_raw(filter_str,UNSET,LOWER_BOUND,errmsg);
+	auto cf = sp.set_comp_filt_raw(filter_str,UNSET,NO_BOUND,errmsg);
 	if(errmsg != "") error("In 'filter' problem with value '"+filter_str+"'");
 	
 	auto tims = get_times();
@@ -1769,7 +1886,7 @@ void DataSim::pop_trans_data_sim(unsigned int p, const State &state, Table &tab)
 	get_obs_param(filter_str,false);
 	
 	string errmsg;
-	auto cf = sp.set_comp_filt_raw(filter_str,UNSET,LOWER_BOUND,errmsg);
+	auto cf = sp.set_comp_filt_raw(filter_str,UNSET,NO_BOUND,errmsg);
 	if(errmsg != "") error("In 'filter' problem with value '"+filter_str+"'");
 	
 	auto tims = get_times();
@@ -1791,7 +1908,7 @@ void DataSim::pop_trans_data_sim(unsigned int p, const State &state, Table &tab)
 		error("'filter'	cannot specify transition classification as 'file'");
 	}
 	
-	auto trans_filt = sp.set_trans_filt(cl_sel,trans,LOWER_UPPER_BOUND,errmsg);
+	auto trans_filt = sp.set_trans_filt(cl_sel,trans,NO_BOUND,errmsg);
 	if(errmsg != "") error("In 'trans' problem with value '"+trans+"'");
 	
 	auto ndiv = tims.size()-1;
@@ -1915,15 +2032,15 @@ void DataSim::ind_effect_data_sim(unsigned int p, const State &state, Table &tab
 
 
 /// Simulates individual effect data
-void DataSim::ind_group_data_sim(unsigned int p, Table &tab)
+void DataSim::ind_group_data_sim(unsigned int p, const State &state, Table &tab)
 {
 	auto id = get_tag_value("id"); if(id == "") cannot_find_tag(); 
 	
-	const auto &sp = model.species[p];
-	
+	const auto &ssp = state.species[p];
+
 	tab.heading.push_back("ID");
-	for(auto i = 0u; i < sp.nindividual_obs; i++){
-		const auto &ind = sp.individual[i];
+	for(auto i = 0u; i < ssp.individual.size(); i++){
+		const auto &ind = ssp.individual[i];
 		if(wildcard_match(ind.name,id)){
 			vector <string> row;
 			row.push_back(ind.name); 
@@ -1946,15 +2063,16 @@ void DataSim::genetic_data_sim(const State &state, Table &tab)
 
 	if(gen_data_type == UNSET) return;
 	
-	auto root = get_tag_value("root");
+	string SNP_root;
 	if(type == "snp"){
+		auto root = get_tag_value("root");
 		if(root == ""){ cannot_find_tag(); return;}
+		SNP_root = root;
 	}
-	auto SNP_root = root;
-	
-	auto nbp_str = get_tag_value("nbp");
+
 	auto nbp = 0.0;
 	if(type == "snp"){
+		auto nbp_str = get_tag_value("nbp");
 		if(nbp_str == ""){ cannot_find_tag(); return;}
 		
 		nbp = number(nbp_str);
@@ -1965,15 +2083,15 @@ void DataSim::genetic_data_sim(const State &state, Table &tab)
 
 	auto mut_rate_str = get_tag_value("mut-rate"); if(mut_rate_str == ""){ cannot_find_tag(); return;}
 	
-	auto mut_rate = get_param_spec("mut-rate");
+	auto mut_rate = get_const_eqn("mut-rate");
 	if(mut_rate == UNSET || mut_rate < 0) error("'mut-rate' must be a non-negative number");
 	
 	mut_rate *= model.details.dt;
 
-	auto seq_var = get_param_spec("seq-var"); 
+	auto seq_var = get_const_eqn("seq-var"); 
 	if(seq_var == UNSET || seq_var < 0) error("'seq-var' must be a non-negative number");
 	
-	auto fr = get_frac();
+	auto fr_str = get_frac();
 	
 	auto ind_times = get_ind_times(state);
 	
@@ -2033,6 +2151,8 @@ void DataSim::genetic_data_sim(const State &state, Table &tab)
 			auto tt = ti_list[k];
 			
 			if(tt > t && tt < tmax){
+				auto fr = calculate_fraction(fr_str,tt);
+				
 				if(ran() < fr){   // Inserts an observation
 					auto k = 0u; while(k < infn.inf_ev.size() && tt > infn.inf_ev[k].tdiv) k++;
 					for(auto kk = k; kk < infn.inf_ev.size(); kk++){
@@ -2326,10 +2446,12 @@ bool DataSim::check_valid_param_name(string name)
 }
 
 
-/// Strips <<..>> brackets and adds to param_val_prior
-void DataSim::get_obs_param(string &ta, bool substitute) 
+/// Strips <<..>> brackets and adds to param_val_prior (return if time dependant
+void DataSim::get_obs_param(string &ta, bool substitute, bool not_add) 
 {
 	if(ta.length() < 2) return;
+	
+	const auto &details = model.details;
 	
 	auto len = ta.length();
 	
@@ -2351,78 +2473,298 @@ void DataSim::get_obs_param(string &ta, bool substitute)
 			auto cont = ta.substr(i_st+2,i-i_st-2);
 			
 			auto spl = split(cont,'|');
-			if(spl.size() != 3) error(wa+"This does not correspond to the format <<name|value|prior>>");
+			if(spl.size() < 2 || spl.size() > 3) error(wa+"This does not correspond to the format <<name|value|prior>>");
 			
 			auto name = spl[0];
-			if(!check_valid_param_name(name)) error(wa+"The value '"+name+"' isn't a valid parameter name");
-
+			
+			auto spl2 = split(name,'(');
+	
+			auto fl = false;
+			
+			SplineType spline = LINEAR_SPL;
+			vector <double> knot_times;
+			vector <double> knot_values;
+			string knot_times_str;
+		 
+			auto time_vari = false;
+	
+			// Gets parameter name
+			switch(spl2.size()){
+			case 1: // No time variation
+				break;
+			
+			case 2: // Time variation
+				{
+					time_vari = true;
+					name = spl2[0];
+					
+					auto con = trim(spl2[1]);
+					if(!end_str(con,")")) fl = true;
+					else{
+						con = con.substr(0,con.length()-1);
+					}
+					
+					auto spl3 = split(con,'=');
+					if(spl3.size() != 2) fl = true;
+					else{
+						if(trim(spl3[0]) != "t") fl = true;
+						else{
+							auto spl4 = split(spl3[1],':');
+							
+							switch(spl4.size()){
+							case 1: break;
+							case 2:
+								{
+									auto splt = trim(spl4[1]);
+									if(splt == "linear") spline = LINEAR_SPL;
+									else{
+										if(splt == "square") spline = SQUARE_SPL; 
+										else{
+											if(splt == "cubic +ve") spline = CUBICPOS_SPL; 
+											else{
+												if(splt == "cubic") spline = CUBIC_SPL; 
+												else{		
+													error(wa+ "'"+spl4[1]+"' is not a valid spline type. Should be 'linear', 'square', 'cubic +ve' or 'cubic'");
+												}
+											}
+										}
+									}
+								}
+								break;
+						
+							default: 
+								error(wa+"The expression '"+spl3[1]+"' is not understood"); 
+								break;
+							}
+							
+							knot_times_str = spl4[0];
+							
+							auto knots = split(knot_times_str ,',');
+						
+							for(auto j = 0u; j < knots.size(); j++){
+								auto val = knots[j];
+								if(val == "start") knot_times.push_back(details.t_start);
+								else{
+									if(val == "end") knot_times.push_back(details.t_end);
+									else{
+										auto num = number(val);
+										if(num == UNSET) error(wa+"The knot time '"+val+"' is not a number"); 
+										knot_times.push_back(num);
+									}
+								}
+							}
+							
+							for(auto i = 0u; i < knot_times.size()-1; i++){
+								if(knot_times[i] >= knot_times[i+1]) error(wa+"The knot times must be time ordered");									
+							}
+								
+							{
+								auto t_first = knot_times[0];
+								if(t_first != details.t_start) error(wa+"The first knot time "+tstr(t_first)+" must be set to the start time");
+							}
+							
+							{
+								auto t_last = knot_times[knot_times.size()-1];
+								if(spline == SQUARE_SPL){
+									if(t_last > details.t_end) error(wa+"For square splines the last knot time "+tstr(t_last)+" must be set before the end time");
+								}
+								else{
+									if(t_last != details.t_end) error(wa+"The last knot time "+tstr(t_last)+" must be set to the end time");
+								}
+							}
+						}
+					}
+				}
+				break;
+				
+			default: fl = true; break;
+			}
+			
+			if(!check_valid_param_name(name)) fl = true;
+				
+			if(fl){
+				error(wa+"'"+name+"' is not a valid parameter name");
+			}
+			
+			// Stop mutiple definition for a parameter in the model
 			for(const auto &par : model.param){
-				if(par.name == name){
+				if(par.name == name && par.used){
+					if(time_vari) name += "(t)";
+					error(wa+"Parameter "+name+" already exists in the model. Please change the name.");
+				}
+			}
+			
+			auto value = spl[1];
+			
+			// Gets value
+			if(!time_vari){// No time variation
+				auto num = number(value);	
+				if(num == UNSET) error(wa+"'"+value+"' is not a number");
+			}
+			else{		
+				auto val = split(spl[1],',');
+				if(val.size() != knot_times.size()){
+					error(wa+"The number of values and knot times should be the same"); 
+				}
+			
+				for(auto i = 0u; i < val.size(); i++){
+					auto num = number(val[i]);
+					if(num == UNSET) error(wa+"Value '"+val[i]+"' must be a number");
+					if(spline == CUBICPOS_SPL){
+						if(num <= 0) error(wa+"For cubic +ve splines, the value '"+val[i]+"' must be positive");
+					}
+					knot_values.push_back(num);
+				}
+			}
+			
+			for(const auto &par : model.param){
+				if(par.name == name && par.used){
 					error(wa+"Parameter '"+name+"' is already defined in the model");
 				}
 			}
 
-			auto val = number(spl[1]);
-			if(val == UNSET) error(wa+"The value '"+spl[1]+"' isn't a valid number");
-
-			auto prior = spl[2];
-			auto pri = convert_text_to_prior(prior,UNSET,name,false);
-			if(pri.error != ""){
-				error(wa+"The prior specification '"+prior+"' contains and error - "+pri.error);
+			string prior;
+			if(spl.size() == 3){
+				prior = spl[2];
+				auto pri = convert_text_to_prior(prior,UNSET,name,false);
+				if(pri.error != ""){
+					error(wa+"The prior specification '"+prior+"' contains and error - "+pri.error);
+				}
 			}
-
+			
 			if(substitute){
 				ta_new += name;
+				if(time_vari) ta_new += "(t)";
 			}
 			else{
-				auto already_defined = false;
-				for(const auto &pvp : param_val_prior){
-					if(pvp.name == name){
-						if(pvp.val != val || pvp.prior != prior){
-							error(wa+"Cannot have multiple definitions for parameter '"+name+"'");
-						}
-						already_defined = true;
-					}
-				}
+				auto k = 0u;
+				while(k < param_val_prior.size() && param_val_prior[k].name != name) k++;
 				
-				if(!already_defined){
+				if(k == param_val_prior.size()){
 					ParamValPrior pvp;
 					pvp.name = name;
-					pvp.val = val;
+					pvp.val = UNSET;
+					pvp.time_vari = time_vari;
+					pvp.not_add = not_add;
+					if(time_vari){
+						pvp.spline_type = spline;
+						pvp.knot_times = knot_times_str;
+						pvp.knot_values = spl[1];
+						pvp.spline = get_spline(knot_times,knot_values,spline);
+						pvp.val = UNSET;
+					}
+					else{
+						pvp.val = number(value);
+					}
 					pvp.prior = prior;
+			
 					param_val_prior.push_back(pvp);
 				}
+				else{
+					auto &pvp = param_val_prior[k];
+					
+					if(not_add == false) pvp.not_add = false;
+					
+					if(pvp.prior != prior){
+						error(wa+"Cannot have multiple prior definitions for parameter '"+name+"'");
+					}
 				
-				ta_new += tstr(val);
+					if(time_vari){
+						if(!equal_vec(pvp.spline,get_spline(knot_times,knot_values,spline))){
+							error(wa+"Cannot have multiple spline definitions for parameter '"+name+"'");
+						}
+					}
+					else{
+						if(pvp.val != number(value)){
+							error(wa+"Cannot have multiple numerical values for parameter '"+name+"'");
+						}
+					}
+				}
+			
+				if(time_vari) ta_new += name+"(t)";
+				else ta_new += value;
 			}
 			
 			i += 2;
 		}
 	}
-	
+
 	ta = ta_new;
 }
 
 
+/// Gets spline values
+vector <double> DataSim::get_spline(const vector <double> &knot_times, const vector <double> &knot_values, SplineType spline) const 
+{
+	const auto &tp = model.timepoint;
+	auto T = tp.size()-1;
+	
+	vector <double> values;
+
+	switch(spline){
+	case LINEAR_SPL:
+		{
+			auto i = 0u;
+			for(auto ti = 0u; ti < T; ti++){
+				auto t = (tp[ti]+tp[ti+1])/2;
+				while(i+1 < knot_times.size() && t > knot_times[i+1]) i++;
+				if(i+1 == knot_times.size()) emsg("Time not within spline range");
+			
+				auto f = (t-knot_times[i])/(knot_times[i+1]-knot_times[i]);
+				values.push_back(knot_values[i]*(1-f)+knot_values[i+1]*f);
+			}
+		}
+		break;
+		
+	case SQUARE_SPL:
+		{	
+			auto i = 0u;
+			for(auto ti = 0u; ti < T; ti++){
+				auto t = (tp[ti]+tp[ti+1])/2;
+				while(i+1 < knot_times.size() && t >= knot_times[i+1]) i++;
+				values.push_back(knot_values[i]);
+			}
+		}
+		break;
+		
+	case CUBICPOS_SPL:
+	case CUBIC_SPL:
+		{
+			auto cspl = solve_cubic_spline(knot_times,knot_values,spline);
+			for(auto ti = 0u; ti < T; ti++){
+				auto t = (tp[ti]+tp[ti+1])/2;
+				values.push_back(calculate_cubic_spline(t,cspl)); 	
+			}
+		}	
+		break;
+	}
+	
+	// Adds one at the end (accounts for observations at teh end time point
+	values.push_back(values[values.size()-1]);
+
+	return values;
+}
+
+
 /// Converts from tag name to param specificaion an returns the value
-double DataSim::get_param_spec(string ta)
+double DataSim::get_const_eqn(string ta)
 {
 	auto value_str = get_tag_value(ta); 
 	if(value_str == "") cannot_find_tag(); 
 	
-	auto num = number(value_str);
-	
-	if(num != UNSET){
-		return num;
-	}
-	
-	auto value_str_st = value_str;
 	get_obs_param(value_str,false);
 	
 	string err;
-	auto val = model.calculate_equation(value_str,0,err);
+	auto val = calculate_equation(value_str,0,err);
 	if(err != ""){
-		error("An error was generated for '"+value_str_st+"': "+err);
+		error("An error was generated for '"+value_str+"': "+err);
+	}
+	
+	/// Ensures that expression does not depend on time
+	auto T = model.details.T;
+	for(auto ti = 0u; ti < T; ti++){
+		auto val_t = calculate_equation(value_str,ti,err);
+		if(val_t != val) error("The value for '"+ta+"' must not depend on time");
 	}
 			
 	return val;
@@ -2523,10 +2865,15 @@ vector < vector < vector <double> > > DataSim::get_ind_times(const State &state)
 		
 		auto spl = split(data_times,','); 
 		for(auto d = 0u; d < spl.size(); d++){
-			auto na = spl[d];
+			auto na = trim(spl[d]);
+			auto sna = na;
+			auto end_sign = false;
+			auto sign_pos = false;
+			if(end_str(na,"+")){ na = na.substr(0,na.length()-1); end_sign = true; sign_pos = true;}
+			if(end_str(na,"-")){ na = na.substr(0,na.length()-1); end_sign = true; sign_pos = false;}
 			
 			auto fl = false;
-			for(auto p = 0u; p <  model.nspecies; p++){
+			for(auto p = 0u; p < model.nspecies; p++){
 				const auto &sp = model.species[p];
 				for(auto k = 0u; k < sp.source.size(); k++){
 					const auto &so = sp.source[k];
@@ -2536,9 +2883,48 @@ vector < vector < vector <double> > > DataSim::get_ind_times(const State &state)
 						auto warn = "In data source '"+na+"': ";
 						
 						auto shift = 0.0;
-						if(so.cname == TRANS_DATA) shift = 0.1;
-
 						switch(so.cname){
+						case ADD_IND: 
+							if(end_sign && !sign_pos){
+								error("The data source '"+sna+"' should have a '+' sign after it to indicate that the observation is immediately after when the individual is added.");
+							}
+							shift = 0.1;
+							break;
+							
+						case REMOVE_IND: 
+							if(end_sign && sign_pos){
+								error("The data source '"+sna+"' should have a '-' sign after it to indicate that the observation is immediately before when the individual is removed.");
+							}
+							shift = -0.1;
+							break;
+							
+						case TRANS_DATA:
+							if(!end_sign){
+								error("The data source '"+sna+"' should have a '+' or '-' sign after it to indicate if the observation is immediately after or before the transition time.");
+							}
+							
+							if(sign_pos) shift = 0.1;
+							else shift = -0.1;
+							break;
+						
+						case MOVE_IND: 
+							if(!end_sign){
+								error("The data source '"+sna+"' should have a '+' or '-' sign after it to indicate if the observation is immediately after or before the move event.");
+							}
+							
+							if(sign_pos) shift = 0.1;
+							else shift = -0.1;
+							break;
+							
+						default:
+							if(end_sign){
+								error("The data source '"+sna+"' should not have a '"+sna.substr(sna.length()-1)+"' sign after it.");
+							}
+							break;
+						}
+								
+						switch(so.cname){
+						case ADD_IND: case REMOVE_IND: case MOVE_IND:
 						case COMP_DATA: case TRANS_DATA: case TEST_DATA:
 							for(auto r = 0u; r < tab.nrow; r++){
 								auto k = hash.find(tab.ele[r][0]);
@@ -2546,8 +2932,9 @@ vector < vector < vector <double> > > DataSim::get_ind_times(const State &state)
 
 								auto t = number(tab.ele[r][1]);
 								if(t == UNSET) error(warn+"'"+tab.ele[r][1]+"' is not a number");
-								
-								auto tdiv = model.calc_tdiv(t+shift);
+		
+								auto tdiv = model.calc_tdiv(t);
+								tdiv += shift;
 								
 								const auto &il = ind_list[k];
 								
@@ -2561,49 +2948,6 @@ vector < vector < vector <double> > > DataSim::get_ind_times(const State &state)
 										ind_times[il.p][il.i].push_back(tdiv);
 									}
 								}
-								
-								/*
-								
-								
-								// Shifts time to ensure that time is within the infection period
-								const auto &ind = state.species[il.p].individual[il.i];
-									
-								auto c = UNSET;
-								auto e = 0u;
-								while(e < ind.ev.size() && ind.ev[e].tdiv < tdiv){
-									c = ind.ev[e].c_after;
-									e++;
-								}
-								
-								auto dd = 0.001;
-
-								const auto &sp = model.species[il.p];
-								if(c == UNSET || sp.comp_gl[c].infected == false){
-									if(e < ind.ev.size() && !dif(ind.ev[e].tdiv,tdiv,dd)){
-										c = ind.ev[e].c_after;
-										if(sp.comp_gl[c].infected == true){
-											tdiv = ind.ev[e].tdiv + dd;
-										}
-									}
-									else{
-										if(e > 1 && !dif(ind.ev[e-1].tdiv,tdiv,dd)){
-											c = ind.ev[e-2].c_after;
-											if(sp.comp_gl[c].infected == true){
-												tdiv = ind.ev[e-1].tdiv - dd;
-											}
-										}
-									}
-								}
-								else{
-									if(e < ind.ev.size() && ind.ev[e].tdiv == tdiv) tdiv -= dd;
-								}
-									
-								if(c == UNSET || sp.comp_gl[c].infected == false){
-									error(warn+"Individual '"+ind.name+"' is not infected at time '"+tab.ele[r][1]+"'");
-								}
-								
-								ind_times[il.p][il.i].push_back(tdiv);
-								*/
 							}
 							break;
 						
@@ -2618,7 +2962,18 @@ vector < vector < vector <double> > > DataSim::get_ind_times(const State &state)
 				if(fl) break;
 			}
 			
-			if(fl == false) error("Could not find data source '"+na+"'");
+			if(fl == false){
+				vector <string> list;
+				for(auto p = 0u; p < model.nspecies; p++){
+					const auto &sp = model.species[p];
+					for(auto k = 0u; k < sp.source.size(); k++){
+						const auto &so = sp.source[k];
+						list.push_back("\""+so.name+"\"");
+					}
+				}
+						
+				error("Could not find data source '"+na+"'. Must be selected from these options: "+stringify(list));
+			}
 		}
 	}
 	
@@ -2659,6 +3014,84 @@ void DataSim::print_inf_node(const vector <InfNode> &inf_node, const State &stat
 		cout << endl;
 	}   
 }
+
+
+/// Calculate the equation for a string
+double DataSim::calculate_equation_zero_one(string te, double tdiv, string &err) const 
+{
+	auto val = calculate_equation(te,tdiv,err);
+	if(err == ""){
+		if(val < 0) err = "The value '"+tstr(val)+"' is less than zero";
+		if(val > 1) err = "The value '"+tstr(val)+"' is greater than one";
+	}
+	
+	return val;
+}
+
+
+/// Calculate the equation for a string
+double DataSim::calculate_equation(string te, double tdiv, string &err) const 
+{
+	auto ti = get_ti(tdiv);
+	
+	// Replaces spline values
+	if(includes(te,"(t)")){
+		string te_new;
+		
+		auto len = te.length();
+		
+		auto i = 0u, j = 0u;
+		while(i+2 < len){
+			while(i+2 < len && te.substr(i,3) != "(t)") i++;
+			if(i+2 < len){
+				if(i > 0){ 
+					int ii = i-1;
+					if(ii > 0){
+						while(ii > 0 && !includes(notparam_list,te.substr(ii,1))) ii--;
+						ii++;
+					}
+					
+					auto na = te.substr(ii,i-ii);
+					for(const auto &pvp : param_val_prior){
+						if(pvp.name == na){
+							te_new += te.substr(j,ii-j);
+							if(ti >= pvp.spline.size()) run_error("Spline "+pvp.name+"(t) out of range"); 
+							te_new += tstr_not_scientific(pvp.spline[ti],15);
+							i += 2;
+							j = i+1;
+							break;
+						}
+					}
+				}
+				i++;
+			}	
+		}
+		
+		te_new += te.substr(j);
+		te = te_new;
+	}
+
+	auto p = UNSET, cl = UNSET;
+	
+	auto eqi = add_equation_info(te,MODEL_CALC,p,cl);
+
+	if(eqi.error){
+		err = eqi.emsg;
+		return UNSET;
+	}
+	
+	auto eq = model.get_equation(eqi);
+	
+	if(eq.warn != ""){
+		err = eq.warn;
+		return UNSET;
+	}
+	else{
+		vector <double> precalc;
+		return eq.calculate_no_popcomb(ti,precalc);
+	}
+}
+
 
 
 /// Compresses the output

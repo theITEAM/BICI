@@ -43,6 +43,8 @@ function results_add_model(result,details,siminf,bscript,low_mem)
 	
 	result.species = copy(model.species);
 
+	extract_processing_info(result);
+
 	global_comp_trans_init(result.species);
 
 	marg_plot_setup(result);
@@ -58,6 +60,28 @@ function results_add_model(result,details,siminf,bscript,low_mem)
 	set_genetic_data(result);
 	
 	if(siminf == "inf") set_ppc_checkbox(model);
+}
+
+
+/// Extracts information about which version of BICI processes and time
+function extract_processing_info(result)
+{
+	result.version_proc = "";
+	result.time_proc = "";
+	for(let i = 0; i < result.bscript.length; i++){
+		let bsc = result.bscript[i];
+		if(bsc.type == "comment"){
+			if(begin_str(bsc.te,"# PROCESSED USING")){
+				let st = bsc.te.substr(17);
+				let spl = st.split("-----");
+				result.version_proc = spl[0].trim();
+				if(spl.length > 1){
+					result.time_proc = spl[1].trim();
+				}
+				return;
+			}
+		}
+	}
 }
 
 
@@ -1092,6 +1116,9 @@ function initialise_plot_filters_setup(result,source)
 	
 	rpf.siminf = result.siminf;
 	rpf.details = result.details;
+	
+	rpf.time_proc = result.time_proc;
+	rpf.version_proc = result.version_proc;
 	
 	rpf.diagnostics_on = result.diagnostics_on;
 	rpf.diagnostics = result.diagnostics;

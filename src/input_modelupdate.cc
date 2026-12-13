@@ -340,16 +340,18 @@ void Input::create_equations(unsigned int per_start, unsigned int per_end)
 				for(auto &sec : inter.Se_comp){
 					if(sec.on) model.add_eq_ref(sec.Se,hash_eqn);
 				}
+				model.add_eq_ref(inter.frac_eqn,hash_eqn);
 				break;
-				
 			}
 		}
 	}
 	
 	print_diag("Created interventions");
-		
+	
 	for(auto &sp : model.species){                       // Observation model
 		for(auto &pf : sp.pop_filter){                     // Population filter   
+			auto used = sp.find_used(model.param);  
+			
 			pf.time_vari = false;
 			for(auto &cpe : pf.comp_prob_eqn){		
 				model.add_eq_ref(cpe,hash_eqn,UNSET,true);
@@ -361,9 +363,13 @@ void Input::create_equations(unsigned int per_start, unsigned int per_end)
 			}
 			pf.eqn_zero = set_eqn_zero(pf.comp_prob_eqn);
 			pf.c_nonzero = false_list(pf.eqn_zero);
+			
+			sp.add_source_param(pf.so,model.param,used);
 		}
 		
 		for(auto &pd : sp.pop_data){                       // Population data (time vari obs mod)
+			auto used = sp.find_used(model.param);  
+		
 			auto &pf = sp.pop_filter[pd.ref];
 			pd.time_vari = pf.time_vari;
 			if(pd.time_vari){
@@ -372,9 +378,13 @@ void Input::create_equations(unsigned int per_start, unsigned int per_end)
 				}
 				pd.comp_obs_mod_ref = sp.obs_eqn_add_vec(pf.comp_prob_eqn);
 			}
+			
+			sp.add_source_param(pd.so,model.param,used);
 		}
 		
 		for(auto &ptf : sp.pop_trans_filter){              // Population transition filter   
+			auto used = sp.find_used(model.param);   
+		
 			ptf.time_vari = false;
 			for(auto &tpe : ptf.trans_prob_eqn){	
 				model.add_eq_ref(tpe,hash_eqn,UNSET,true);
@@ -386,9 +396,13 @@ void Input::create_equations(unsigned int per_start, unsigned int per_end)
 			}
 			ptf.eqn_zero = set_eqn_zero(ptf.trans_prob_eqn);
 			ptf.tr_nonzero = false_list(ptf.eqn_zero);
+			
+			sp.add_source_param(ptf.so,model.param,used);
 		}
 
 		for(auto &ptd : sp.pop_trans_data){                // Population transition data
+			auto used = sp.find_used(model.param);  
+		
 			auto &ptf = sp.pop_trans_filter[ptd.ref];
 			ptd.time_vari = ptf.time_vari;
 			if(ptd.time_vari){
@@ -397,10 +411,14 @@ void Input::create_equations(unsigned int per_start, unsigned int per_end)
 				}
 				ptd.trans_obs_mod_ref = sp.obs_eqn_add_vec(ptf.trans_prob_eqn);
 			}
+			
+			sp.add_source_param(ptf.so,model.param,used);
 		}
 
 		for(auto &ecp : sp.enter){                         // Equations for entering probability
 			if(ecp.c_set == UNSET){
+				auto used = sp.find_used(model.param);  
+				
 				for(auto cl = 0u; cl < sp.ncla; cl++){
 					auto &ecp_cl = ecp.cla[cl];
 					if(ecp_cl.c_set == UNSET){
@@ -408,25 +426,35 @@ void Input::create_equations(unsigned int per_start, unsigned int per_end)
 						ecp_cl.obs_eqn_ref = sp.obs_eqn_add_vec(ecp_cl.eqn);
 					}
 				}
+				
+				sp.add_source_param(ecp.so,model.param,used);
 			}
 		}
 		
 		// Deals with individual observation probabilities with obs model time independent
 		for(auto &ot : sp.obs_trans){                      // Observed transition data 
+			auto used = sp.find_used(model.param);  
+		
 			ot.time_vari = false;
 			for(auto &tpe : ot.tra_prob_eqn){
 				model.add_eq_ref(tpe,hash_eqn,UNSET,true);	
+				
 				const auto &eq = model.eqn[tpe.eq_ref];
+				
 				if(eq.time_vari == true) ot.time_vari = true;
 			}
 		
 			if(ot.time_vari == false){
 				ot.obs_eqn_ref = sp.obs_eqn_add_vec(ot.tra_prob_eqn);
 			}
+		
+			sp.add_source_param(ot.so,model.param,used);
 		}
 
 		for(auto &ind : sp.individual){                    // Individual data 
 			for(auto &ob : ind.obs){
+				auto used = sp.find_used(model.param);   
+				
 				switch(ob.type){
 				case OBS_TRANS_EV: case OBS_SOURCE_EV: case OBS_SINK_EV:  // Ind. transition
 					{
@@ -435,8 +463,7 @@ void Input::create_equations(unsigned int per_start, unsigned int per_end)
 							ob.time_vari = ot.time_vari;
 							
 							if(ob.time_vari == true){
-								//auto tra_prob_eqn = ot.tra_prob_eqn;
-								auto &tra_prob_eqn = ot.tra_prob_eqn;
+								auto tra_prob_eqn = ot.tra_prob_eqn;
 								for(auto &tpe : tra_prob_eqn){
 									model.add_eq_ref(tpe,hash_eqn,ob.tdiv,true);
 								}
@@ -457,15 +484,24 @@ void Input::create_equations(unsigned int per_start, unsigned int per_end)
 					}
 					break;
 				}
+				
+				sp.add_source_param(ob.so,model.param,used);
 			}
 		}
 	}
-
+	
 	print_diag("Created observations");
 
 	if(model.genetic_data.on){                  // Genetic data
-		model.add_eq_ref(model.genetic_data.mut_rate,hash_eqn);
-		model.add_eq_ref(model.genetic_data.seq_var,hash_eqn);
+		auto &gd = model.genetic_data;
+		
+		auto &sp = model.species[gd.so_p];
+		auto used = sp.find_used(model.param);  
+		
+		model.add_eq_ref(gd.mut_rate,hash_eqn);
+		model.add_eq_ref(gd.seq_var,hash_eqn);
+		
+		sp.add_source_param(gd.so,model.param,used);
 	}
 	
 	print_diag("Created genetic");
@@ -1825,6 +1861,7 @@ void Input::create_spline()
 	auto ntp = tp.size();
 	
 	auto dt = model.details.dt;
+	auto T = model.details.T;
 
 	for(auto th = 0u; th < model.param.size(); th++){
 		auto &par = model.param[th];
@@ -1837,7 +1874,7 @@ void Input::create_spline()
 			
 			const auto &times = sinfo.knot_tdiv;
 			auto ntimes = times.size();
-					
+				
 			auto dep_reduce = par.dep;
 			dep_reduce.pop_back();
 			
@@ -1918,6 +1955,12 @@ void Input::create_spline()
 				
 				auto type = spl.type;
 				
+				if(model.mode == INF && type != SQUARE_SPL){
+					if(times[ntimes-1] < T){
+						alert_input("Spline "+par.name+"(t) doesn't cover the period up to the end time "+tstr(model.details.t_end));
+					}
+				}
+			
 				if(type == CUBICPOS_SPL || type == CUBIC_SPL){
 					if(spl.constant == true){
 						vector <double> val;
@@ -1926,7 +1969,6 @@ void Input::create_spline()
 						}
 							
 						auto cspl = solve_cubic_spline(times,val,type);
-						
 						for(auto ti = 0u; ti < ntp-1; ti++){
 							auto tmid = model.calc_tdiv((tp[ti]+tp[ti+1])/2);  
 							spl.const_val.push_back(calculate_cubic_spline(tmid,cspl));
@@ -2762,7 +2804,7 @@ void Input::param_affect_likelihood()
 			//param_vec_add_affect(model.param_vec[k].affect_like,al);		
 		}		
 	}
-	
+
 	// Works out how the parameter affect the prior
 	for(auto th = 0u; th < model.nparam_vec; th++){
 		const auto &pv = model.param_vec[th];
@@ -2794,7 +2836,7 @@ void Input::param_affect_likelihood()
 			}
 		}
 	}
-	
+
 	// Works out how parameter affects the spline priors
 	for(auto s = 0u; s < model.spline.size(); s++){
 		const auto &spl = model.spline[s];
@@ -2807,7 +2849,7 @@ void Input::param_affect_likelihood()
 			}
 		}
 	}
-	
+
 	// Looks at individual fixed effects in Markov equations
 	for(auto p = 0u; p < model.species.size(); p++){
 		auto &sp =  model.species[p];
@@ -2877,7 +2919,7 @@ void Input::param_affect_likelihood()
 			}
 		}
 	}
-	
+
 	// Looks at the affect of parameters which determine non-Marovian transitions
 	for(auto p = 0u; p < model.species.size(); p++){
 		auto &sp = model.species[p];
@@ -2935,7 +2977,7 @@ void Input::param_affect_likelihood()
 			}
 		}
 	}
-	
+
 	// Variance and correlation parameters which affect ie likelihood
 	for(auto p = 0u; p < model.species.size(); p++){
 		auto &sp = model.species[p];
@@ -2971,7 +3013,7 @@ void Input::param_affect_likelihood()
 			}
 		}
 	}
-	
+
 	// Effect of parameters on obs_eqn
 	for(auto p = 0u; p < model.species.size(); p++){
 		auto &sp = model.species[p];
@@ -2984,7 +3026,7 @@ void Input::param_affect_likelihood()
 		
 		add_map_list(map,p,OBS_EQN_AFFECT);
 	}
-	
+
 	// Effect of parameters on individual observation probability
 	for(auto p = 0u; p < model.species.size(); p++){
 		auto &sp = model.species[p];
@@ -3285,30 +3327,33 @@ void Input::add_to_map(unsigned int eq, unsigned int i, vector < vector <bool> >
 	for(auto &pref : eqn.param_ref){
 		const auto &par = model.param[pref.th];
 		if(par.variety != CONST_PARAM && par.variety != DYNAMIC_PARAM){
-			auto k = par.get_param_vec(pref.index);
-			if(k == UNSET) alert_emsg_input("Parameter prob");
-			
-			if(spline_map[k].size() > 0){                // There is a spline in the equation
-				auto ti = eqn.ti_fix;
-				if(ti == UNSET) alert_emsg_input("Time should be fixed");
+			const auto &er = par.element_ref[pref.index];
+			if(er.cons == false){
+				auto k = par.get_param_vec(pref.index);
+				if(k == UNSET) alert_emsg_input("Parameter prob");
 				
-				if(!par.spline_info.on) alert_emsg_input("Should be spline");
-				auto nknot = par.spline_info.knot_tdiv.size();
-				
-				for(auto j = 0u; j < nknot; j++){
-					if(k+j >= spline_map.size()) alert_emsg_input("Prob0");
-					if(ti >= spline_map[k+j].size()) alert_emsg_input("Prob-1");
-					if(spline_map[k+j][ti] == true){
-						if(k+j >= map.size()) alert_emsg_input("Prob1");
-						if(i >= map[k+j].size()) alert_emsg_input("Prob2");
-						map[k+j][i] = true;
+				if(spline_map[k].size() > 0){                // There is a spline in the equation
+					auto ti = eqn.ti_fix;
+					if(ti == UNSET) alert_emsg_input("Time should be fixed");
+					
+					if(!par.spline_info.on) alert_emsg_input("Should be spline");
+					auto nknot = par.spline_info.knot_tdiv.size();
+					
+					for(auto j = 0u; j < nknot; j++){
+						if(k+j >= spline_map.size()) alert_emsg_input("Prob0");
+						if(ti >= spline_map[k+j].size()) alert_emsg_input("Prob-1");
+						if(spline_map[k+j][ti] == true){
+							if(k+j >= map.size()) alert_emsg_input("Prob1");
+							if(i >= map[k+j].size()) alert_emsg_input("Prob2");
+							map[k+j][i] = true;
+						}
 					}
 				}
-			}
-			else{
-				if(k >= map.size()) alert_emsg_input("Prob3");
-				if(i >= map[k].size()) alert_emsg_input("Prob4");
-				map[k][i] = true;
+				else{
+					if(k >= map.size()) alert_emsg_input("Prob3");
+					if(i >= map[k].size()) alert_emsg_input("Prob4");
+					map[k][i] = true;
+				}
 			}
 		}
 	}
@@ -3754,7 +3799,7 @@ bool ObsGenRef_ord (const ObsGenRef &ogr1, const ObsGenRef &ogr2)
 /// Adds genetic data to the model (this is potentially multi-species)
 void Input::add_genetic_data()
 {
-	if(model.mode != INF && model.mode != EXT) return;
+	if(model.mode != INF && model.mode != EXT && model.mode != DATA_DEL) return;
 	
 	auto &gd = model.genetic_data;
 				
@@ -3770,7 +3815,9 @@ void Input::add_genetic_data()
 				}
 			
 				gd.on = true;
-			
+				gd.so = so.index;
+				gd.so_p = sp.p_species;		
+				
 				const auto &tab = so.table;
 				
 				auto nobs = tab.nrow;
@@ -3960,13 +4007,19 @@ void Input::set_genetic_obs_scale(GeneticData &gd) const
 	//cout << "B_bar=" << B_bar <<" g_bar=" << g_bar << endl;
 	//c /= 100.0;
 	
-	gd.obs_scale = c;
+
+	gd.obs_scale = c*10;
+	gd.obs_scale = c*100;
+	gd.obs_scale = c*1000;
+	//gd.obs_scale = c*10000;
 }
 	
 
 /// Adds waifw data (potentially multi-species)
 void Input::add_waifw_data()
 {
+	if(model.mode == DATA_DEL) return;
+	
 	auto &gd = model.genetic_data;
 	
 	gd.waifw_on = false;

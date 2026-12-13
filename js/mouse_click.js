@@ -58,7 +58,7 @@ function button_action(bu,action_type)
 		let na = inter.layer[inter.over.layer].name;
 
 		switch(na){
-		case "Bubble": case "BubbleBack": case "BubbleScrollable": 
+		case "Bubble": case "BubbleBack": case "BubbleScrollable": case "BubbleScrollable2": 
 		case "Dropdown": case "DropdownOptions":
 		case "Expand": case "Equation": 
 		case "EquationBackground": case "EquationAddQuantity":
@@ -2880,6 +2880,7 @@ function button_action(bu,action_type)
 		break;
 			
 	case "LoadExample":
+		inter.file_store.filename = "";
 		start_worker("Load Example",inter.help.file);
 		close_help();
 		break;

@@ -44,10 +44,11 @@ class Model
 		//if(this.inf_res && this.inf_res.on == true) this.inf_res.on = false;
 	}
 	
+	
 	///	Starts a new model
 	start_new(op)
 	{
-		this.description = {te:"# Model and analysis description."};
+		this.description = {te:default_desc};
 		this.example = undefined;
 		this.species = [];
 		this.param = [];
@@ -3641,4 +3642,150 @@ class Model
 		sp.sim_source = [];
 		sp.inf_source = [];
 	}
+	
+	
+	/// Extracts embedded from an equation 
+	extract_embed_eqn(eq,embed_add)
+	{
+		let te = eq.te;
+		
+		let i = 0; 
+		while(i < te.length){
+			while(i+1 < te.length && te.substr(i,2) != "〈〈") i++;
+			
+			if(i+1 < te.length){
+				let ist = i;
+				while(i+1 < te.length && te.substr(i,2) != "〉〉") i++;
+			
+				if(i+1 < te.length){
+					let cont = te.substr(ist+2,i-(ist+2));
+					let emb = text_to_embedded(cont);
+					if(typeof(emb) != "string"){
+						// Makes sure different to existing model parameter names
+						let root = emb.name;
+						let pname;
+						let num = 1;
+						while(true){
+							if(num == 1) pname = root; 
+							else pname = root+num;
+							if(find(this.param,"name",pname) == undefined) break;
+							num++;
+						}
+						
+						if(emb.time_dep) pname += "(t)";
+						te = te.substr(0,ist)+pname+te.substr(i+2);
+						emb.full_name = pname;
+						
+						if(find_in(embed_add,"full_name",pname) == undefined){
+							embed_add.push(emb);
+						}
+						i = ist + pname.length;
+					}
+				}
+			}
+			i++;
+		}
+		
+		eq.te = te;
+		extract_equation_properties(eq);
+	}
+	
+	
+	/// Extracts any embedded parameters
+	extract_embedded()
+	{
+		let embed_add = [];
+		
+		for(let p = 0; p < this.species.length; p++){
+			for(let j = 0; j < this.species[p].inf_source.length; j++){
+				let so = this.species[p].inf_source[j];
+			
+				let spec = so.spec;
+				let filt = spec.filter;
+				
+				switch(so.type){
+				case "Genetic":
+					this.extract_embed_eqn(spec.mut_rate_eqn,embed_add);
+					this.extract_embed_eqn(spec.seq_var_eqn,embed_add);
+					break;
+					
+				case "Diag. Test":
+					this.extract_embed_eqn(spec.Sp_eqn,embed_add);
+					for(let c = 0; c < spec.check_box.value.length; c++){
+						let cb = spec.check_box.value[c];
+						if(cb.check == true){
+							this.extract_embed_eqn(cb.Se_eqn,embed_add);
+						}
+					}
+					break;
+					
+				case "Transition":
+					{
+						if(filt.trans_obs_model.value == "on"){
+							for(let tr = 0; tr < filt.tra.length; tr++){
+								this.extract_embed_eqn(filt.tra[tr].prob_eqn,embed_add);
+							}
+						}
+					}
+					break;
+				
+				case "Population":
+					for(let cl = 0; cl < filt.cla.length; cl++){
+						let claa = filt.cla[cl];
+						if(claa.radio.value == "ObsMod"){
+							for(let c = 0; c < claa.comp.length; c++){
+								this.extract_embed_eqn(claa.comp[c].prob_eqn,embed_add);
+							}
+						}
+					}
+					break;
+					
+				case "Pop. Trans.":
+					{
+						if(filt.trans_obs_model.value == "on"){
+							for(let tr = 0; tr < filt.tra.length; tr++){
+								this.extract_embed_eqn(filt.tra[tr].prob_eqn,embed_add);
+							}
+						}
+						
+						let cl_name = spec.cl_drop.te;
+						for(let cl = 0; cl < filt.cla.length; cl++){
+							let claa = filt.cla[cl];
+							if(claa.cl_name_store != cl_name){
+								if(claa.radio.value == "ObsMod"){
+									for(let c = 0; c < claa.comp.length; c++){
+										this.extract_embed_eqn(claa.comp[c].prob_eqn,embed_add);
+									}
+								}
+							}
+						}
+					}
+					break;
+				}
+			}		
+		}
+		
+		// Adds embedded parameters
+		for(let i = 0; i < embed_add.length; i++){
+			let emb = embed_add[i];
+				
+			let pp = get_param_prop(emb.full_name);
+			let par = create_new_param(pp,"normal");
+			
+			if(find_in(this.param,"name",par.name) != undefined) error("Parameter should not exist");
+				
+			par.spline.knot = emb.knots;
+			switch(emb.spline){
+			case LINEAR_SPL: par.spline.spline_radio.value = "Linear"; break;
+			case SQUARE_SPL: par.spline.spline_radio.value = "Square"; break;
+			case CUBICPOS_SPL: par.spline.spline_radio.value = "Cubic +ve"; break;
+			case CUBIC_SPL: par.spline.spline_radio.value = "Cubic"; break;
+			default: error("Option not recognised"); break;
+			}
+
+			if(emb.prior != undefined) par.prior = emb.prior;
+			
+			this.param.push(par);
+		}
+	}	
 }

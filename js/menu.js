@@ -394,6 +394,7 @@ function drop_menu(cont,lay)
 	
 	let graph_show = false;
 	if(find(inter.layer,"name","GraphContent") != undefined) graph_show = true; 
+	if(find(inter.layer,"name","AnimControls") != undefined) graph_show = true;
 	
 	let table_show = false;
 	if(find(inter.layer,"name","TableContent") != undefined) table_show = true; 
@@ -570,8 +571,10 @@ function drop_menu(cont,lay)
 	{
 		let sub = [];
 		sub.push({te:"Load", ac:"Load"});
+		
 		let active_save; if(inter.file_store.filename == "") active_save = false;
 		sub.push({te:"Save", ac:"Save", active:active_save});
+	
 		sub.push({te:"Save As...", ac:"SaveAs", active:active_mod});
 		
 		{

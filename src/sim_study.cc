@@ -18,8 +18,37 @@ using namespace std;
 #include <filesystem>
 #endif
 
+
 SimStudy::SimStudy()
 {
+}
+
+
+/// Sets up a simulation study
+void SimStudy::setup(string spec_file, ExtFactor ext_factor, string file, int argc, char** argv) 
+{
+	auto si = load_spec_info(spec_file,file,argc,argv);
+	
+	switch(si.type){
+	case TORNADO_PLOT: tornado_setup(si,ext_factor,file); break; 
+	case SCAN_PLOT: scan_setup(si,ext_factor,file); break; 
+	case SCAN2D_PLOT: scan2d_setup(si,ext_factor,file); break; 
+	case UNSET_PLOT: emsg("Should nbot be here"); break;
+	}
+}
+
+
+/// Sets up a simulation study
+void SimStudy::result(string spec_file, ExtFactor ext_factor, bool no_question, string file, int argc, char** argv) 
+{
+	auto si = load_spec_info(spec_file,file,argc,argv);
+	
+	switch(si.type){
+	case TORNADO_PLOT: tornado_result(si,ext_factor,no_question,file); break; 
+	case SCAN_PLOT: scan_result(si,ext_factor,no_question,file); break; 
+	case SCAN2D_PLOT: scan_result(si,ext_factor,no_question,file); break; 
+	case UNSET_PLOT: emsg("Should nbot be here"); break;
+	}
 }
 
 
@@ -148,7 +177,7 @@ void SimStudyParam::initialise(string suf, string wa)
 
 				
 /// Loads up a specification file
-SpecInfo SimStudy::load_spec_info(SpecInfoType type, string spec_file, string file, int argc, char** argv)
+SpecInfo SimStudy::load_spec_info(string spec_file, string file, int argc, char** argv)
 {
 	ifstream fin(spec_file);
 	if(!fin) alert_input("File '"+spec_file+"' could not be loaded");
@@ -164,8 +193,6 @@ SpecInfo SimStudy::load_spec_info(SpecInfoType type, string spec_file, string fi
 		if(fin.eof()) break;
 	}while(true);
 		
-	SpecInfo si;
-	si.type = type;
 	
 	// Works out the execution command
 	string command = "";
@@ -178,20 +205,18 @@ SpecInfo SimStudy::load_spec_info(SpecInfoType type, string spec_file, string fi
 	
 	if(!end_str(file,".bici")) run_error("The file does not end in '.bici'");
 
-	desc += "_model["+find_filename(file)+"]"; 
+	desc += "_file["+find_filename(file)+"]"; 
 	desc += "_spec["+find_filename(spec_file)+"]"; 
 	
 	auto root = find_root(file);
-	
-	si.command = command;
-	
-	si.spec_file = spec_file;
+		
+	vector <SpecInfoTag> tag_info;
 	
 	string wa = "In the specification file, ";
 	
 	for(auto i = 0u; i < lines.size(); i++){
 		auto li = lines[i];
-		if(li != ""){
+		if(li != "" && !begin_str(li,"#")){
 			auto j = 0u; 
 			while(j < li.length() && li.substr(j,1) != "=") j++;
 			
@@ -203,197 +228,265 @@ SpecInfo SimStudy::load_spec_info(SpecInfoType type, string spec_file, string fi
 			
 			auto value = trim_with_tab(remove_quote(li.substr(j+1)));
 			
-			vector <string> content_str;
+			SpecInfoTag tag;
+			tag.ta = ta;
+			tag.li = li;
+			
 			if(value == "\"[["){   // Content over multiple lines
 				value = "";
-				
 				auto ii = i; while(ii < lines.size() && lines[ii] != "]]\"") ii++;
 				if(ii == lines.size()){
 					run_error(wa+"the line '"+li+"' is not terminates with ']]\"'.");
 				}
 				
 				for(auto k = i+1; k < ii; k++){
-					content_str.push_back(trim_with_tab(lines[k]));
+					tag.lines.push_back(trim_with_tab(lines[k]));
 				}
 				i = ii;
 			}
-			else{
-				SpecInfoTag tag;
-				tag.ta = ta;
-				tag.value = value;
-				
-				si.tag_info.push_back(tag);
-			}
+			else tag.value = remove_quote(value);
 			
-			auto done = false;
-					
-			{ // param definitions
-				if(ta == "param"){
-					done = true;
-					if(type != SCAN_PLOT) run_error(wa+"the 'param' option should only be specified for scan plots");
-					si.param.set_param(value,ta,wa);
-				}
-				
-				if(ta == "range"){
-					done = true;
-					if(type != SCAN_PLOT) run_error(wa+"the 'range' option should only be specified for scan plots");
-					si.param.set_range(value,ta,wa);
-				}
-				
-				if(ta == "values"){
-					done = true;
-					if(type != SCAN_PLOT) run_error(wa+"the 'values' option should only be specified for scan plots");
-					si.param.set_values(value,ta,wa);
-				}
-				
-				if(ta == "log"){
-					done = true;
-					if(type != SCAN_PLOT) run_error(wa+"the 'log' option should only be specified for scan plots");
-					si.param.set_log(value,ta,wa);
-				}
-			
-				if(ta == "n"){
-					done = true;
-					if(type != SCAN_PLOT && type != TORNADO_PLOT) run_error(wa+"the 'n' option should only be specified for scan plots");
-					si.param.set_n(value,ta,wa);
-				}
-			}
-				
-			{ // param_x definitions
-				if(ta == "param_x"){
-					done = true;
-					if(type != SCAN2D_PLOT) run_error(wa+"the 'param_x' option should only be specified for scan2d plots");
-					si.param_x.set_param(value,ta,wa);
-				}
-				
-				if(ta == "range_x"){
-					done = true;
-					if(type != SCAN2D_PLOT) run_error(wa+"the 'range_x' option should only be specified for scan plots");
-					si.param_x.set_range(value,ta,wa);
-				}
-				
-				if(ta == "values_x"){
-					done = true;
-					if(type != SCAN2D_PLOT) run_error(wa+"the 'values_x' option should only be specified for scan plots");
-					si.param_x.set_values(value,ta,wa);
-				}
-				
-				if(ta == "log_x"){
-					done = true;
-					if(type != SCAN2D_PLOT) run_error(wa+"the 'log_x' option should only be specified for scan plots");
-					si.param_x.set_log(value,ta,wa);
-				}
-			
-				if(ta == "n_x"){
-					done = true;
-					if(type != SCAN2D_PLOT) run_error(wa+"the 'n_x' option should only be specified for scan plots");
-					si.param_x.set_n(value,ta,wa);
-				}
-			} 
-			
-			{ // param_y definitions
-				if(ta == "param_y"){
-					done = true;
-					if(type != SCAN2D_PLOT) run_error(wa+"the 'param_y' option should only be specified for scan2d plots");
-					si.param_y.set_param(value,ta,wa);
-				}
-				
-				if(ta == "range_y"){
-					done = true;
-					if(type != SCAN2D_PLOT) run_error(wa+"the 'range_y' option should only be specified for scan plots");
-					si.param_y.set_range(value,ta,wa);
-				}
-				
-				if(ta == "values_y"){
-					done = true;
-					if(type != SCAN2D_PLOT) run_error(wa+"the 'values_y' option should only be specified for scan plots");
-					si.param_y.set_values(value,ta,wa);
-				}
-				
-				if(ta == "log_y"){
-					done = true;
-					if(type != SCAN2D_PLOT) run_error(wa+"the 'log_y' option should only be specified for scan plots");
-					si.param_y.set_log(value,ta,wa);
-				}
-			
-				if(ta == "n_y"){
-					done = true;
-					if(type != SCAN2D_PLOT) run_error(wa+"the 'n_y' option should only be specified for scan plots");
-					si.param_y.set_n(value,ta,wa);
-				}
-			} 
-			
-			if(ta == "rep"){
-				done = true;
-				if(type != SCAN_PLOT) run_error(wa+"the 'rep' option should only be specified for scan plots");
-				auto num = number(value);
-				if(num == UNSET || num <= 0 || (unsigned int) num != num){
-					run_error(wa+"the 'rep' option must be a positive integer.");
-				}
-		
-				si.rep_num = (unsigned int) num;
-			}
-			
-			if(ta == "rep-mean-uncertainty"){
-				done = true;
-				if(type != SCAN_PLOT) run_error(wa+"the 'rep' option should only be specified for scan plots");
-				
-				if(value == "true") si.rep_mean_uncertainty = true;
-				else{
-					if(value == "false") si.rep_mean_uncertainty = false;
-					else{
-						run_error(wa+"the value '"+value+"' for 'rep-mean-uncertainty' is not valid.");
-					}
-				}
-			}
-			
-			if(ta == "para"){
-				done = true;
-				if(value == "true") si.para = true;
-				else{
-					if(value == "false") si.para = false;
-					else{
-						run_error(wa+"the value '"+value+"' for 'para' is not valid.");
-					}
-				}
-			}	
-					
-			if(ta == "no-sort"){
-				done = true;
-				if(value == "true") si.no_sort = true;
-				else{
-					if(value == "false") si.no_sort = false;
-					else{
-						run_error(wa+"the value '"+value+"' for 'no_sort' is not valid.");
-					}
-				}
-			}
-			
-			if(ta == "stop-extinction"){
-				done = true;
-				si.extinct_info = load_extinction(value);
-			}
-			
-			if(ta == "output-dir"){
-				done = true;
-				si.output_dir = value;
-				
-				check_output_dir(value);
-			}
-			
-			if(ta == "data-sim"){
-				done = true;
-				if(value != "") content_str.push_back(value);
-				si.data_sim = content_str;
-			}
-			
-			if(!done){
-				run_error(wa+"on line '"+li+"' the tag '"+ta+"' is not understood.");
-			}		
+			tag_info.push_back(tag);
 		}
 	}
 	
+	auto type = UNSET_PLOT;
+	// Determines the type of plot
+	for(const auto &ti : tag_info){
+		if(ti.ta == "type"){
+			auto val = ti.value;
+			if(type != UNSET_PLOT) run_error(wa+"the 'type' option should only be specified once");
+			
+			if(val == "tornado") type = TORNADO_PLOT;
+			if(val == "scan") type = SCAN_PLOT;
+			if(val == "scan2d") type = SCAN2D_PLOT;
+			
+			if(type == UNSET_PLOT) run_error(wa+"the 'type' value '"+val+"' is not regonised");
+		}
+	}
+	if(type == UNSET_PLOT) run_error(wa+"the simulation study 'type' must be set (tornado / scan / scan2d)");
+				
+	SpecInfo si;
+	si.type = type;
+	si.command = command;
+	si.file = file;
+	si.spec_file = spec_file;
+	si.tag_info = tag_info;
+
+	for(const auto &ti : tag_info){
+		auto ta = ti.ta;
+		auto value = ti.value;
+		
+		auto done = false;
+				
+		if(ti.ta == "type") done = true;
+	
+		{ // param definitions
+			if(ta == "param"){
+				done = true;
+				if(type != SCAN_PLOT) run_error(wa+"the 'param' option should only be specified for scan plots");
+				si.param.set_param(value,ta,wa);
+			}
+			
+			if(ta == "range"){
+				done = true;
+				if(type != SCAN_PLOT) run_error(wa+"the 'range' option should only be specified for scan plots");
+				si.param.set_range(value,ta,wa);
+			}
+			
+			if(ta == "values"){
+				done = true;
+				if(type != SCAN_PLOT) run_error(wa+"the 'values' option should only be specified for scan plots");
+				si.param.set_values(value,ta,wa);
+			}
+			
+			if(ta == "log"){
+				done = true;
+				if(type != SCAN_PLOT) run_error(wa+"the 'log' option should only be specified for scan plots");
+				si.param.set_log(value,ta,wa);
+			}
+		
+			if(ta == "n"){
+				done = true;
+				if(type != SCAN_PLOT && type != TORNADO_PLOT) run_error(wa+"the 'n' option should only be specified for scan plots");
+				si.param.set_n(value,ta,wa);
+			}
+		}
+			
+		{ // param_x definitions
+			if(ta == "param_x"){
+				done = true;
+				if(type != SCAN2D_PLOT) run_error(wa+"the 'param_x' option should only be specified for scan2d plots");
+				si.param_x.set_param(value,ta,wa);
+			}
+			
+			if(ta == "range_x"){
+				done = true;
+				if(type != SCAN2D_PLOT) run_error(wa+"the 'range_x' option should only be specified for scan plots");
+				si.param_x.set_range(value,ta,wa);
+			}
+			
+			if(ta == "values_x"){
+				done = true;
+				if(type != SCAN2D_PLOT) run_error(wa+"the 'values_x' option should only be specified for scan plots");
+				si.param_x.set_values(value,ta,wa);
+			}
+			
+			if(ta == "log_x"){
+				done = true;
+				if(type != SCAN2D_PLOT) run_error(wa+"the 'log_x' option should only be specified for scan plots");
+				si.param_x.set_log(value,ta,wa);
+			}
+		
+			if(ta == "n_x"){
+				done = true;
+				if(type != SCAN2D_PLOT) run_error(wa+"the 'n_x' option should only be specified for scan plots");
+				si.param_x.set_n(value,ta,wa);
+			}
+		} 
+		
+		{ // param_y definitions
+			if(ta == "param_y"){
+				done = true;
+				if(type != SCAN2D_PLOT) run_error(wa+"the 'param_y' option should only be specified for scan2d plots");
+				si.param_y.set_param(value,ta,wa);
+			}
+			
+			if(ta == "range_y"){
+				done = true;
+				if(type != SCAN2D_PLOT) run_error(wa+"the 'range_y' option should only be specified for scan plots");
+				si.param_y.set_range(value,ta,wa);
+			}
+			
+			if(ta == "values_y"){
+				done = true;
+				if(type != SCAN2D_PLOT) run_error(wa+"the 'values_y' option should only be specified for scan plots");
+				si.param_y.set_values(value,ta,wa);
+			}
+			
+			if(ta == "log_y"){
+				done = true;
+				if(type != SCAN2D_PLOT) run_error(wa+"the 'log_y' option should only be specified for scan plots");
+				si.param_y.set_log(value,ta,wa);
+			}
+		
+			if(ta == "n_y"){
+				done = true;
+				if(type != SCAN2D_PLOT) run_error(wa+"the 'n_y' option should only be specified for scan plots");
+				si.param_y.set_n(value,ta,wa);
+			}
+		} 
+		
+		if(ta == "rep"){
+			done = true;
+			if(type != SCAN_PLOT && type != SCAN2D_PLOT) run_error(wa+"the 'rep' option should only be specified for scan plots");
+			auto num = number(value);
+			if(num == UNSET || num <= 0 || (unsigned int) num != num){
+				run_error(wa+"the 'rep' option must be a positive integer.");
+			}
+	
+			si.rep_num = (unsigned int) num;
+		}
+			
+		if(ta == "rep-mean-uncertainty"){
+			done = true;
+			if(type != SCAN_PLOT) run_error(wa+"the 'rep' option should only be specified for scan plots");
+			
+			if(value == "true") si.rep_mean_uncertainty = true;
+			else{
+				if(value == "false") si.rep_mean_uncertainty = false;
+				else{
+					run_error(wa+"the value '"+value+"' for 'rep-mean-uncertainty' is not valid.");
+				}
+			}
+		}
+		
+		if(ta == "para"){
+			done = true;
+			if(value == "true") si.para = true;
+			else{
+				if(value == "false") si.para = false;
+				else{
+					run_error(wa+"the value '"+value+"' for 'para' is not valid.");
+				}
+			}
+		}	
+				
+		if(ta == "no-sort"){
+			done = true;
+			if(value == "true") si.no_sort = true;
+			else{
+				if(value == "false") si.no_sort = false;
+				else{
+					run_error(wa+"the value '"+value+"' for 'no_sort' is not valid.");
+				}
+			}
+		}
+		
+		if(ta == "stop-extinction"){
+			done = true;
+			si.extinct_info = load_extinction(value);
+		}
+		
+		if(ta == "output-dir"){
+			done = true;
+			si.output_dir = value;
+			
+			check_output_dir(value);
+		}
+		
+		if(ta == "hpc-script"){
+			done = true;
+			if(si.hpc) run_error(wa+"can only have one 'hcp-script'");
+			si.hpc = true;
+			
+			auto lines = ti.lines;
+			if(value != "") lines.push_back(value);
+			
+			auto j = 0u; while(j < lines.size() && trim(lines[j]) != "<BICI>") j++;
+			if(j == lines.size()){
+				run_error(wa+"could not find line '<BICI>' within 'hpc-script'.");
+			}
+			
+			for(auto k = 0u; k < j; k++){
+				si.hpc_script_before.push_back(lines[k]);
+			}				
+			
+			for(auto k = j+1; k < lines.size(); k++){
+				si.hpc_script_after.push_back(lines[k]);
+			}				
+		}
+		
+		if(ta == "data-sim"){
+			done = true;
+			auto lines =  ti.lines;
+			if(value != "") lines.push_back(value);
+			si.data_sim = lines;
+		}
+		
+		if(ta == "block"){
+			done = true;
+			auto num = number(value);
+			if(num == UNSET || num <= 0 || (unsigned int) num != num){
+				run_error(wa+"the 'block' option must be a positive integer.");
+			}
+			si.block_num = num;
+		}
+		
+		if(!done){
+			run_error(wa+"on line '"+ti.li+"' the tag '"+ta+"' is not understood.");
+		}		
+	}
+	
 	si.report_name = "report"+desc+".pdf";
+	
+	if(si.block_num != UNSET && si.para != true){
+		run_error(wa+"the 'block' option should only be specified if 'para' is set to 'true'");	
+	}
+	
+	if(si.hpc && si.para == true){
+		run_error(wa+"the 'para' option cannot be set to 'true' if 'hcp-script' is defined");	
+	}
 	
 	if(si.rep_mean_uncertainty == true){
 		if(si.rep_num == 1){
@@ -402,21 +495,24 @@ SpecInfo SimStudy::load_spec_info(SpecInfoType type, string spec_file, string fi
 	}
 	
 	switch(type){
-	case TORNADO_PLOT:
-		if(si.output_dir == "") si.output_dir = root+"tornado"+desc;
+	case TORNADO_PLOT:	
 		break;
 		
 	case SCAN_PLOT:
-		if(si.output_dir == "") si.output_dir = root+"scan"+desc;
 		si.param.initialise("",wa);
 		break;
 		
 	case SCAN2D_PLOT:
-		if(si.output_dir == "") si.output_dir = root+"scan2d"+desc;
 		si.param_x.initialise("_x",wa);
 		si.param_y.initialise("_y",wa);
 		break;
+		
+	case UNSET_PLOT:
+		emsg("not here");
+		break;
 	}
+	
+	if(si.output_dir == "") si.output_dir = root+"sim-study"+desc;
 	
 	si.script_name = si.output_dir+"/script.sh";
 	
@@ -461,16 +557,15 @@ void SimStudy::delete_files(const Model &model, Output &output, string out_dir, 
 	}while(true);
 }
 
+
 		
 /// Sets up a tornado run
-void SimStudy::tornado_setup(string spec_file, ExtFactor ext_factor, string file, int argc, char** argv) 
+void SimStudy::tornado_setup(const SpecInfo &si, ExtFactor ext_factor, string file) 
 {
 	auto nc = num_core();
 	if(nc != 1) run_error("Setup requires only one core");
 	
 	if(!end_str(file,".bici")) run_error("The file does not end in '.bici'");
-	
-	auto si = load_spec_info(TORNADO_PLOT,spec_file,file,argc,argv);
 	
 	auto out_dir = si.output_dir+"/";
 	auto run_dir = out_dir+"run/";
@@ -494,14 +589,14 @@ void SimStudy::tornado_setup(string spec_file, ExtFactor ext_factor, string file
 		
 		ncore_inf = det.nchain/det.num_per_core;
 			
-		delete_files(model,output,out_dir,run_dir,op_dir,spec_file);
+		delete_files(model,output,out_dir,run_dir,op_dir,si.spec_file);
 		
 		for(auto r = 0u; r < sim_study_run.size(); r++){
 			output.copy(sim_study_run[r].file);
 		}
 	}
 
-	run_sim_data(si,op_dir,sim_study_run,ncore_inf,ext_factor,file,"tornado-res",spec_file);
+	run_sim_data(si,op_dir,sim_study_run,ncore_inf,ext_factor);
 }
 
 
@@ -544,13 +639,19 @@ vector <SimStudyRun> SimStudy::get_sim_study_run(const SpecInfo &si, string run_
 			}
 		}
 		break;
+		
+	case UNSET_PLOT:
+		emsg("not here");
+		break;
 	}
 	
 	vector <SimStudyRun> sim_study_run;
 	for(auto r = 0u; r < n; r++){
 		for(auto rep = 0u; rep < rep_num; rep++){
+			auto rr = r*rep_num+rep+1;
 			SimStudyRun vr; 
-			vr.file = run_dir+"Run_"+tstr(r*rep_num+rep+1)+".bici";
+			vr.file = run_dir+"Run_"+tstr(rr)+".bici";
+			vr.num = rr;
 			vr.data_sim_lines = data_sim_lines;
 			
 			vr.value = value[r];
@@ -568,14 +669,87 @@ vector <SimStudyRun> SimStudy::get_sim_study_run(const SpecInfo &si, string run_
 	return sim_study_run;
 }
 
+
+/// Outputs part of script file than runs bici
+void SimStudy::create_script_file(string file, unsigned int b, unsigned int block, vector <unsigned int> list, const vector <SimStudyRun> &sim_study_run, string code, unsigned int ncore_inf, string op_dir, const SpecInfo &si) const 
+{
+	ofstream fout(file);		
+	check_open(fout,file);
+
+	if(si.hpc){
+		for(auto li : si.hpc_script_before) fout << li << endl;
+		fout << endl << "# BICI execution" << endl << endl;
+	}
+
+	if(b != UNSET){
+		fout << "echo ''" << endl;
+		fout << "echo 'Running block " << (b+1) << " / " << block << " (" << list.size() << " processes)...'" << endl << endl;
+	}
+	else{
+		if(si.para){
+			fout << "echo ''" << endl;
+			fout << "echo 'Running " << list.size() << " processes...'" << endl << endl;
+		}
+	}
+
+	for(auto r : list){
+		const auto &vr = sim_study_run[r];
+		if(vr.success){
+			auto fi = vr.file; 
+			
+			if(!si.para){
+				fout << "echo ''" << endl;
+				fout << "echo ''" << endl;
+			
+				fout << "echo '<< RUN " << vr.num << " >>'" << endl;
+			}
+			
+			if(si.para && !si.hpc) fout << "nohup ";
+			if(ncore_inf > 1) fout << "mpirun -n " << ncore_inf << " "; 
+
+			fout << code << " \"" << fi << "\" -seed=" << r << " inf";
+			if(si.para) fout << " > " << op_dir << "inf_" << (r+1) << ".txt 2>&1&";
+			fout << endl << endl;
+		}
+	}
+	
+
+	string com = "sim-study-res";
+
+	if(si.para){
+		if(b != UNSET && b+1 < block){
+			fout << "echo \"When complete, run block " << (b+2) << "\"" << endl;
+		}
+		else{
+			fout << "echo ''" << endl;
+			fout << "echo \"When complete: " << endl;
+			fout << code << " '" << si.file << "' -spec='" << si.spec_file << "' " << com << "\"" << endl;
+		}
+	}		
+	else{
+		fout << code << " '" << si.file << "' -spec='" << si.spec_file << "' " << com << endl;
+	}
+	
+	fout << "echo ''" << endl;
+	
+	if(si.hpc){
+		fout << endl;
+		for(auto li : si.hpc_script_after) fout << li << endl;
+	}
+}
+
 	
 /// Runs simulations and generates data
-void SimStudy::run_sim_data(const SpecInfo &si, string op_dir, vector <SimStudyRun> &sim_study_run, unsigned int ncore_inf, ExtFactor ext_factor, string file, string com, string spec_file) const
+void SimStudy::run_sim_data(const SpecInfo &si, string op_dir, vector <SimStudyRun> &sim_study_run, unsigned int ncore_inf, ExtFactor ext_factor) const
 {
 	percentage_start(RUN_PER);
 	
 	auto nunsuc = 0u;
 	auto loop_max = 100u;
+	
+	Details sim_details;
+	auto check_sim_detail = true;
+	auto t_start_fl = false, t_end_fl = false, timestep_fl = false;
 	
 	for(auto r = 0u; r < sim_study_run.size(); r++){  
 		percentage(r,sim_study_run.size());
@@ -592,6 +766,8 @@ void SimStudy::run_sim_data(const SpecInfo &si, string op_dir, vector <SimStudyR
 			Output output(model,mpi,true);    
 			Input input(model,fi,r,mpi,true);  
 			output.init(input);
+	 
+			model.details.number = 1;
 	
 			Simulate simu(model,output,mpi,true);
 			auto loop = 0u;
@@ -602,7 +778,7 @@ void SimStudy::run_sim_data(const SpecInfo &si, string op_dir, vector <SimStudyR
 				loop++;
 			}while(loop < loop_max);
 			if(loop == loop_max){
-				if(si.type ==  TORNADO_PLOT){
+				if(si.type == TORNADO_PLOT){
 					run_error("Could not satisfy 'stop-extinction' criterion within "+tstr(loop_max)+" simulations from the model.");
 				}
 				else nunsuc++;
@@ -614,6 +790,8 @@ void SimStudy::run_sim_data(const SpecInfo &si, string op_dir, vector <SimStudyR
 			vr.success = success;
 			
 			output.end(fi,UNSET);
+			
+			if(r == 0) sim_details = model.details;
 		}
 		
 		if(success){ // Generates data
@@ -633,9 +811,50 @@ void SimStudy::run_sim_data(const SpecInfo &si, string op_dir, vector <SimStudyR
 		
 			output.end(fi,UNSET);
 		}
+		
+		if(check_sim_detail){    // Checks to see if inference is correctly set up
+			auto fi = vr.file;
+			Model model(INF,ext_factor,true); 
+			Mpi mpi(UNSET,model);   
+			Output output(model,mpi,true);    
+			Input input(model,fi,r,mpi,true);  
+			output.init(input);
+			
+			const auto &inf_details = model.details;
+			
+			auto fl = false;
+			
+			if(sim_details.t_start != inf_details.t_start){
+				output.set_inference_prop(sim_details.t_start,"start",UNSET);
+				t_start_fl = true;
+				fl = true;
+			}
+		
+			if(sim_details.t_end != inf_details.t_end){
+				output.set_inference_prop(sim_details.t_end,"end",UNSET);
+				t_end_fl = true;
+				fl = true;
+			}
+			
+			if(sim_details.dt != inf_details.dt){
+				output.set_inference_prop(sim_details.dt,"timestep",UNSET);
+				timestep_fl = true;
+				fl = true;
+			}
+			
+			if(fl == true){
+				ofstream fout; 
+				output.print_lines_raw(fi,fout);
+			}
+			else check_sim_detail = false;
+		}
 	}
 	percentage_end();
 	
+	if(t_start_fl) display_warning("The inference start time has been set to "+tstr(sim_details.t_start)+" to match simulation");
+	if(t_end_fl) display_warning("The inference end time has been set to "+tstr(sim_details.t_end)+" to match simulation");
+	if(timestep_fl) display_warning("The inference timestep has been set to "+tstr(sim_details.dt)+" to match simulation");
+			
 	if(nunsuc > 0){
 		if(nunsuc == sim_study_run.size()){
 			run_error("None of the runs could satisfy the 'stop-extinction' criterion within "+tstr(loop_max)+" simulations from the model.");
@@ -660,6 +879,7 @@ void SimStudy::run_sim_data(const SpecInfo &si, string op_dir, vector <SimStudyR
 		case SCAN_PLOT: fout << "," << si.param.name; break;
 		case SCAN2D_PLOT: fout << "," << si.param_x.name << "," << si.param_y.name; break;
 		case TORNADO_PLOT: break;
+		case UNSET_PLOT: emsg("not here"); break;
 		}
 		fout << ",success" << endl;
 		
@@ -671,49 +891,73 @@ void SimStudy::run_sim_data(const SpecInfo &si, string op_dir, vector <SimStudyR
 			case SCAN_PLOT: fout << "," << vr.value; break;
 			case SCAN2D_PLOT: fout << "," << vr.value_x << "," << vr.value_y; break;
 			case TORNADO_PLOT: break;
+			case UNSET_PLOT: emsg("not here"); break;
 			}
 			if(vr.success) fout << ",yes" << endl;
 			else fout << ",no" << endl;
 		}
 	}
 	
-	ofstream fout(si.script_name);		
-	check_open(fout,si.script_name);
-	
+	vector <unsigned int> list; 
 	for(auto r = 0u; r < sim_study_run.size(); r++){
 		const auto &vr = sim_study_run[r];
-		if(vr.success){
-			auto fi = vr.file; 
-			
-			fout << "echo ''" << endl;
-			fout << "echo ''" << endl;
-			fout << "echo 'Run " << fi << "'" << endl;
-			if(si.para) fout << "nohup ";
-			if(ncore_inf > 1) fout << "mpirun -n " << ncore_inf << " "; 
-
-			fout << code << " \"" << fi << "\" -seed=" << r << " inf";
-			if(si.para) fout << " > " << op_dir << "inf_" << r << ".txt 2>&1&";
-			fout << endl << endl;
-		}
+		if(vr.success) list.push_back(r);
 	}
 	
-	fout << "echo ''" << endl;
+	vector <string> file_list;
+	
+	if(si.block_num != UNSET){
+		auto num_per_block = (list.size()+si.block_num-1)/si.block_num;
 
-	if(si.para){
-		fout << "echo \"WHEN INFERENCE COMPLETE: " << code << " '" << file << "' " << com << " '" << spec_file << "'\"" << endl;
-	}		
+		auto block = (list.size()+num_per_block-1)/num_per_block;
+		
+		if(num_per_block*block < list.size()) emsg("Block problem");
+		
+		for(auto b = 0u; b < block; b++){
+			vector <unsigned int> list_block; 
+			for(auto i = 0u; i < num_per_block; i++){
+				auto k = b*num_per_block+i;
+				if(k < list.size()) list_block.push_back(list[k]);
+			}
+			
+			auto file = si.script_name;
+			file = file.substr(0,file.length()-3);
+			file += "_block"+tstr(b+1)+".sh";
+			file_list.push_back(file);
+			create_script_file(file,b,block,list_block,sim_study_run,code,ncore_inf,op_dir,si);
+		}
+		
+	}
 	else{
-		fout << code << " '" << file << "' " << com << " '" << spec_file << "'" << endl;
+		file_list.push_back(si.script_name);
+		create_script_file(si.script_name,UNSET,UNSET,list,sim_study_run,code,ncore_inf,op_dir,si);
 	}
 	
 	cout << endl;
 
+	if(si.hpc){
+		cout << "Run on HPC:" << endl;
+		for(auto file : file_list){
+			cout << "\"" << file << "\"" << endl;
+		}		
+		cout << endl;
+	}
+	else{
 #ifdef WINDOWS
 #else
-	cout << "MAKE EXECUTABLE: chmod +x \"" << si.script_name << "\"" << endl;
+		cout << "Make executable:" << endl;
+		for(auto file : file_list){
+			cout << "chmod +x \"" << file << "\"" << endl;
+		}
+		cout << endl;
 #endif
 
-	cout << "RUN SCRIPT: \"" << si.script_name << "\"" <<  endl; 
+		cout << "Run script:" << endl;
+		for(auto file : file_list){
+			cout << "\"" << file << "\"" << endl;
+		}		
+		cout << endl;
+	}
 }
 
 
@@ -1019,7 +1263,7 @@ void Graph::add_const_line(double x1, double x2, double val, unsigned int lw, Li
 
 
 /// Adds a grid to plot
-void Graph::add_grid(const Table &tab, const vector <double> &value_sim_x, const vector <double> &value_sim_y, unsigned int valcol)
+void Graph::add_grid(string name, const Table &tab, const vector <double> &value_sim_x, const vector <double> &value_sim_y, unsigned int valcol)
 {
 	if(tab.nrow != value_sim_x.size()*value_sim_y.size()) emsg("table size problem");	
 	
@@ -1029,6 +1273,7 @@ void Graph::add_grid(const Table &tab, const vector <double> &value_sim_x, const
 	}		
 	
 	GraphElement ge;
+	ge.name = name;
 	ge.type = GRID_GT;
 	ge.value_x = value_sim_x;
 	ge.value_y = value_sim_y;
@@ -1039,7 +1284,7 @@ void Graph::add_grid(const Table &tab, const vector <double> &value_sim_x, const
 
 
 /// Adds a grid to plot showing uncertainty
-void Graph::add_grid_uncertain(const Table &tab, const vector <double> &value_sim_x, const vector <double> &value_sim_y, unsigned int sd_col, unsigned int mean_col)
+void Graph::add_grid_uncertain(string name, const Table &tab, const vector <double> &value_sim_x, const vector <double> &value_sim_y, unsigned int sd_col, unsigned int mean_col)
 {
 	if(tab.nrow != value_sim_x.size()*value_sim_y.size()) emsg("table size problem");	
 	
@@ -1052,6 +1297,7 @@ void Graph::add_grid_uncertain(const Table &tab, const vector <double> &value_si
 	}		
 	
 	GraphElement ge;
+	ge.name = name;
 	ge.type = GRID_GT;
 	ge.value_x = value_sim_x;
 	ge.value_y = value_sim_y;
@@ -1239,15 +1485,19 @@ string SimStudy::num_str(double val) const
  
 /// Creates file which can be loaded by BICI interface				
 string SimStudy::create_sim_study_file(const vector <Graph> &graph, string dir, const SpecInfo &si) const
-{
+{	
 	stringstream ss;
 	ss << "type = ";
 	switch(si.type){
 	case TORNADO_PLOT: ss << "tornado"; break; 
 	case SCAN_PLOT: ss << "scan"; break; 
 	case SCAN2D_PLOT: ss << "scan2d"; break; 
+	case UNSET_PLOT: emsg("not here"); break;
 	}
 	ss << endl;
+	
+	ss << "time = '" << get_time_stamp() << "'" << endl;
+	ss << "version = 'BICI " << bici_version << "'" << endl;
 	ss << "directory = '" << dir << "'" << endl;
 	ss << "command = '" << si.command << "'" << endl;
 	ss << "file = '" << si.spec_file << "'" << endl;
@@ -1285,6 +1535,7 @@ string SimStudy::create_sim_study_file(const vector <Graph> &graph, string dir, 
 			}
 			ss << "|";
 			if(el.type == GRID_GT){
+				ss << el.name << "|";
 				ss << el.value_x.size() << "|";
 				for(auto k = 0u; k < el.value_x.size(); k++){
 					ss << el.value_x[k] << "|";
@@ -1385,8 +1636,20 @@ vector <double> SimStudy::get_parameter_values(const vector <string> &param_vec,
 				if(spl.size() == 3){
 					auto k = find_in(param_vec,spl[0]);
 					if(k != UNSET){
-						if(begin_str(spl[1],"$") && si.param.name == spl[1].substr(1) && si.param.data_param){
-							value[k] = 0;
+						if(begin_str(spl[1],"$")){
+							auto na = add_escape_char(spl[1].substr(1));
+							switch(si.type){
+							case SCAN_PLOT:
+								if(add_escape_char(si.param.name) == na && si.param.data_param) value[k] = VALUE_PARAM;
+								break;
+								
+							case SCAN2D_PLOT:
+								if(add_escape_char(si.param_x.name) == na && si.param_x.data_param) value[k] = VALUE_PARAM_X;
+								if(add_escape_char(si.param_y.name) == na && si.param_y.data_param) value[k] = VALUE_PARAM_Y;
+								break;
+							
+							default: break;
+							}
 						}
 						else{
 							value[k] = number(spl[1]);
@@ -1398,6 +1661,23 @@ vector <double> SimStudy::get_parameter_values(const vector <string> &param_vec,
 	}
 	
 	for(auto i = 0u; i < N; i++){
+		auto na = add_escape_char(param_vec[i]);
+		
+		switch(si.type){
+		case SCAN_PLOT:
+			if(add_escape_char(si.param.name) == na && !si.param.data_param) value[i] = VALUE_PARAM;
+			break;
+			
+		case SCAN2D_PLOT:
+			if(add_escape_char(si.param_x.name) == na && !si.param_x.data_param) value[i] = VALUE_PARAM_X;
+			if(add_escape_char(si.param_y.name) == na && !si.param_y.data_param) value[i] = VALUE_PARAM_Y;
+			break;
+		
+		default: break;
+		}
+	}
+			
+	for(auto i = 0u; i < N; i++){
 		if(value[i] == UNSET){
 			value[i] = get_param_value(param_vec[i],model);
 		}
@@ -1408,10 +1688,8 @@ vector <double> SimStudy::get_parameter_values(const vector <string> &param_vec,
 
 	
 /// Combines results from a tornado run
-void SimStudy::tornado_result(string spec_file, ExtFactor ext_factor, bool no_question, string file, int argc, char** argv)
+void SimStudy::tornado_result(const SpecInfo &si, ExtFactor ext_factor, bool no_question, string file)
 {
-	auto si = load_spec_info(TORNADO_PLOT,spec_file,file,argc,argv);
-	
 	Model model_base(SIM,ext_factor,no_question);  
 	Mpi mpi_base(UNSET,model_base);
 	Output op(model_base,mpi_base);      
@@ -1652,7 +1930,7 @@ void SimStudy::tornado_result(string spec_file, ExtFactor ext_factor, bool no_qu
 			
 			auto col = 3+5*i;
 			
-			auto graph = create_graph("","Tornado plot for "+name,name,"",UNSET,UNSET,0,nrun+1,UNSET,UNSET);
+			auto graph = create_graph("","Tornado plot for <e>"+name+"</e>",name,"",UNSET,UNSET,0,nrun+1,UNSET,UNSET);
 			graph.add_point(tab,col,1,4,CROSS_PT,"#000000","",UNSET,UNSET);
 			graph.add_xerror(tab,col,1,col+1,col+2,4,SOLID_LINE,"#000000","");
 			graph.add_line(tab_true,2+i,1,4,DASH_LINE,"#0000ff","",UNSET,UNSET);
@@ -1662,42 +1940,86 @@ void SimStudy::tornado_result(string spec_file, ExtFactor ext_factor, bool no_qu
 	}
 
 	{
-		auto tab0 = sim_study_run[kk].pred_acc_stats;
-		if(tab0.nrow > 0){
-			for(auto r = 0u; r < tab0.nrow; r++){
-				vector <double> vec;
-				for(auto j = 0u; j < R; j++){
-					const auto &vr = sim_study_run[r];
-					if(vr.completed){
-						auto val = number(vr.pred_acc_stats.ele[r][1]);
-						if(val == UNSET) emsg("Prediction accuracy not a number");
-						vec.push_back(val);
-					}
-				}
-				
-				auto stat = get_statistic(vec);
-				
-				stringstream ss;
-				ss << stat.mean << " (" << stat.CImin << " - " << stat.CImax << ")";
-				tab0.ele[r][1] = ss.str();
+		string tname = "pred_acc.csv";
+		auto file_res = res_dir+tname;
+		
+		if(generate_pred_acc_table(file_res,kk,sim_study_run,si)){
+			auto tab = load_table_simp(file_res);
+			auto N = tab.heading.size()-1;
+			for(auto i = 0u; i < N; i++){
+				auto name = remove_quote(tab.heading[i+1]);
+			
+				auto graph = create_graph("","Tornado plot for <e>"+name+"</e>",name,"",0,1,0,nrun+1,UNSET,UNSET);
+				graph.add_point(tab,i+2,1,4,CROSS_PT,"#000000","",UNSET,UNSET);
+		
+				graph_list.push_back(graph);
 			}
-			
-			auto tname = "pred_acc.csv";
-			
-			auto file = res_dir+tname;
-			ofstream fout(file);
-			check_open(fout,file);
-			
-			fout << output_table(tab0);
 		}
 	}
+	
+	create_final_results(graph_list,out_dir,si,input,op);
+}
 
+
+/// Creates prediction accuracy table
+bool SimStudy::generate_pred_acc_table(string file_res, unsigned int kk, const vector <SimStudyRun> &sim_study_run, const SpecInfo &si) const 
+{
+	auto tab0 = sim_study_run[kk].pred_acc_stats;
+	auto N = tab0.nrow;
+	if(N > 0){
+		ofstream fout(file_res);
+		check_open(fout,file_res);
+		
+		if(si.type == TORNADO_PLOT) fout << "Sorted Run";
+		else fout << "Run";
+		add_param_name(si,fout);
+
+		for(auto i = 0u; i < N; i++){
+			stringstream ss;
+			ss << "\\alpha^" << add_escape_char(tab0.ele[i][0]);
+			if(tab0.ncol > 2 && !begin_str(tab0.ele[i][2],"All ")) ss << " (" << tab0.ele[i][2] << ")";
+			
+			fout << ",\"" << ss.str() << "\"";
+		}
+		fout << endl;
+	
+		for(auto r = 0u; r < sim_study_run.size(); r++){
+			fout << (r+1);
+			const auto &vr = sim_study_run[r];
+			add_param_value(si,vr,fout);
+			
+			if(vr.completed){
+				for(auto i = 0u; i < N; i++){
+					auto val = number(vr.pred_acc_stats.ele[i][1]);
+					if(val == UNSET) emsg("Prediction accuracy not a number");
+					fout << "," << val;
+				}
+			}
+			else{
+				for(auto i = 0u; i < N; i++) fout << ",NA";
+			}
+			fout << endl;
+		}
+		
+		return true;
+	}
+	
+	return false;
+}
+	
+	
+/// Creates the final results
+void SimStudy::create_final_results(const vector <Graph> &graph_list, string out_dir, const SpecInfo &si, const Input &input, Output &op)
+{
 	auto content = create_sim_study_file(graph_list,out_dir,si);
 	op.init(input);
 	op.create_sim_study(out_dir+"output.bici",content);
 	
-	cout << endl << "RESULTS: In directory '" << out_dir << "'" << endl;
-	cout << endl << "BICI-SCRIPT: Load file '" << out_dir << "output.bici' into the interface to view results." << endl;
+	cout << endl << "Results:" << endl;
+	cout << "In directory '" << out_dir << "'" << endl;
+	cout << endl << "BICI-script:" << endl;
+	cout << "Load file 'output.bici' into the interface to view results." << endl;
+	cout << endl;
 }
 
 
@@ -1716,14 +2038,12 @@ void SimStudy::check_output_dir(string st) const
  
 
 /// Sets up a parameter scan
-void SimStudy::scan_setup(string spec_file, ExtFactor ext_factor, string file, int argc, char** argv) 
+void SimStudy::scan_setup(const SpecInfo &si, ExtFactor ext_factor, string file) 
 {
 	auto nc = num_core();
 	if(nc != 1) run_error("Setup requires only one core");
 	
 	if(!end_str(file,".bici")) run_error("The file does not end in '.bici'");
-	
-	auto si = load_spec_info(SCAN_PLOT,spec_file,file,argc,argv);
 	
 	auto out_dir = si.output_dir+"/";
 	auto run_dir = out_dir+"run/";
@@ -1750,7 +2070,7 @@ void SimStudy::scan_setup(string spec_file, ExtFactor ext_factor, string file, i
 	
 		ncore_inf = det.nchain/det.num_per_core;
 	
-		delete_files(model,output,out_dir,run_dir,op_dir,spec_file);
+		delete_files(model,output,out_dir,run_dir,op_dir,si.spec_file);
 	
 		for(auto r = 0u; r < sim_study_run.size(); r++){
 			auto &ssr = sim_study_run[r];
@@ -1761,7 +2081,7 @@ void SimStudy::scan_setup(string spec_file, ExtFactor ext_factor, string file, i
 		}
 	}
 	
-	run_sim_data(si,op_dir,sim_study_run,ncore_inf,ext_factor,file,"scan-res",spec_file);
+	run_sim_data(si,op_dir,sim_study_run,ncore_inf,ext_factor);
 }
 
 
@@ -1815,7 +2135,7 @@ void SimStudy::check_completed(string run_dir, string op_dir, vector <SimStudyRu
 		auto &vr = sim_study_run[i];
 		
 		if(vr.success){
-			auto file = op_dir+"inf_"+tstr(i)+".txt";
+			auto file = op_dir+"inf_"+tstr(i+1)+".txt";
 			ifstream fin(file);
 			if(!fin) run_error("File '"+file+"' could not be loaded");
 
@@ -1892,7 +2212,7 @@ void SimStudy::check_completed(string run_dir, string op_dir, vector <SimStudyRu
 	}
 	
 	if(finish){
-		cout << "Generating results based on runs currently finished..." << endl << endl;
+		cout << endl << "Generating results based on runs currently finished..." << endl << endl;
 		return;
 	}
 	
@@ -1992,10 +2312,8 @@ string SimStudy::get_blue_shade(double f) const
 
 
 /// Combines results from scan runs
-void SimStudy::scan_result(SpecInfoType type, string spec_file, ExtFactor ext_factor, bool no_question, string file, int argc, char** argv)
+void SimStudy::scan_result(const SpecInfo &si, ExtFactor ext_factor, bool no_question, string file)
 {
-	auto si = load_spec_info(type,spec_file,file,argc,argv);
-	
 	Model model_base(SIM,ext_factor,no_question);  
 	Mpi mpi_base(UNSET,model_base);
 	Output op(model_base,mpi_base);      
@@ -2042,6 +2360,13 @@ void SimStudy::scan_result(SpecInfoType type, string spec_file, ExtFactor ext_fa
 			if(tab.heading.size() == 0) run_error("Parameter statistics could not be found. Have you run the script?");
 			
 			vr.tab = tab;
+			
+			{
+				const auto &tab = model.inf_pred_acc;
+				if(tab.heading.size() > 0){
+					vr.pred_acc_stats = tab;
+				}
+			}
 		}
 	}
 
@@ -2065,7 +2390,7 @@ void SimStudy::scan_result(SpecInfoType type, string spec_file, ExtFactor ext_fa
 	}
 	
 	auto value = get_parameter_values(param_vec,si,model_base);
-	
+
 	vector < vector <Stat> > stat;
 	stat.resize(N);
 
@@ -2178,8 +2503,12 @@ void SimStudy::scan_result(SpecInfoType type, string spec_file, ExtFactor ext_fa
 				for(auto i = 0u; i < N; i++){
 					fout << ",";
 					
-					if(value[i] == UNSET)	value_unset[i] = true;
-					fout << us(value[i]); 
+					auto val = value[i];
+					if(val == UNSET) value_unset[i] = true;
+					if(val == VALUE_PARAM) val = vr.value;
+					if(val == VALUE_PARAM_X) val = vr.value_x;
+					if(val == VALUE_PARAM_Y) val = vr.value_y;
+					fout << us(val); 
 				
 					fout << "," << us(stat[i][r].mean) << "," << us(stat[i][r].CImin) << "," << us(stat[i][r].CImax) << "," << us(stat[i][r].sd);
 				}	
@@ -2187,12 +2516,23 @@ void SimStudy::scan_result(SpecInfoType type, string spec_file, ExtFactor ext_fa
 			fout << endl;
 		}
 	}
-	
+			
 	auto tab = load_table_simp(file_res);
+	
+	// Loads up any prediction accuracy information
+	Table tab_PA;
+	{
+		string tname = "pred_acc.csv";
+		auto file_res = res_dir+tname;
+		
+		if(generate_pred_acc_table(file_res,kk,sim_study_run,si)){
+			tab_PA = load_table_simp(file_res);
+		}
+	}
 	
 	vector <Graph> graph_list;
 	
-	switch(type){
+	switch(si.type){
 	case SCAN_PLOT:
 		{ 
 			auto namex = si.param.name;
@@ -2207,13 +2547,10 @@ void SimStudy::scan_result(SpecInfoType type, string spec_file, ExtFactor ext_fa
 				auto col = 4+5*i;
 				
 				auto col_true = UNSET;
-				if(name_scan == namey) col_true = 2;
-				else{
-					if(!value_unset[i]) col_true = col-1;	
-				}
+				if(!value_unset[i]) col_true = col-1;	
 				
 				{		
-					auto graph = create_graph(sec_title,"Parameter "+namey,namex,namey,UNSET,UNSET,UNSET,UNSET,UNSET,UNSET);
+					auto graph = create_graph(sec_title,"Parameter <e>"+namey+"</e>",namex,namey,UNSET,UNSET,UNSET,UNSET,UNSET,UNSET);
 					graph.add_point(tab,2,col,4,CROSS_PT,"#000000","",UNSET,UNSET);
 					graph.add_yerror(tab,2,col,col+1,col+2,4,SOLID_LINE,"#000000","",UNSET,UNSET);
 					if(col_true != UNSET) graph.add_line(tab,2,col_true,4,DASH_LINE,"#0000ff","",UNSET,UNSET);
@@ -2240,11 +2577,27 @@ void SimStudy::scan_result(SpecInfoType type, string spec_file, ExtFactor ext_fa
 				}
 				
 				if(col_true != UNSET){
-					auto graph = create_graph(sec_title,"Parameter "+namey,namex,"CV for "+namey,UNSET,UNSET,UNSET,UNSET,UNSET,UNSET);
+					auto graph = create_graph(sec_title,"Parameter <e>"+namey+"</e>",namex,"CV for "+namey,UNSET,UNSET,UNSET,UNSET,UNSET,UNSET);
 					graph.add_uncertain_line(tab,2,col+3,col_true,4,SOLID_LINE,"#ff0000","",UNSET,UNSET,true);
 					
 					if(si.param.log_on) graph.apply_log_x();
 					
+					graph_list.push_back(graph);
+				}
+			}
+			
+			if(tab_PA.nrow > 0){		
+				auto namex = remove_quote(tab_PA.heading[1]);
+				remove_escape_char(namex);
+				
+				auto N = tab_PA.heading.size()-2;
+				for(auto i = 0u; i < N; i++){
+					auto namey = remove_quote(tab_PA.heading[i+2]);
+					remove_escape_char(namey);
+				
+					auto graph = create_graph("","Scan plot for prediction accuracy <e>"+namey+"</e>",namex,namey,UNSET,UNSET,UNSET,UNSET,UNSET,UNSET);
+					graph.add_point(tab_PA,2,3+i,4,CROSS_PT,"#000000","",UNSET,UNSET);
+			
 					graph_list.push_back(graph);
 				}
 			}
@@ -2281,143 +2634,67 @@ void SimStudy::scan_result(SpecInfoType type, string spec_file, ExtFactor ext_fa
 				
 				// Plots uncertainty
 				if(col_true != UNSET){
-					auto graph = create_graph("Uncertainty in "+name_quant,"CV",name_x,name_y,valx[0],valx[valx.size()-1],valy[0],valy[valy.size()-1],UNSET,UNSET);
+					auto graph = create_graph("Uncertainty in <e>"+name_quant+"</e>","",name_x,name_y,valx[0],valx[valx.size()-1],valy[0],valy[valy.size()-1],UNSET,UNSET);
 					graph.red_grid = true;
-					graph.add_grid_uncertain(tab,si.param_x.value_sim,si.param_y.value_sim,col+4,col_true);
+					graph.add_grid_uncertain("CV",tab,si.param_x.value_sim,si.param_y.value_sim,col+4,col_true);
 					graph.set_zrange();
+					
 					if(si.param_x.log_on) graph.apply_log_x();
 					if(si.param_y.log_on) graph.apply_log_y();
 					
 					graph_list.push_back(graph);
-					
-					{
-						auto sec_title = "Uncertainty slice plots for "+name_quant;
-						{			 // Plots slices in the x directions
-							auto graph = create_graph(sec_title,"CV vs "+name_x,name_x,"CV",UNSET,UNSET,UNSET,UNSET,UNSET,UNSET);
-							for(auto k = 0u; k < valy.size(); k++){
-								auto f = double(k)/(valy.size()-1);
-								auto colour = get_red_shade(f);
-								graph.add_uncertain_line(tab,2,col+4,col_true,4,SOLID_LINE,colour,name_y_bef+"="+tstr(valy[k]),3,valy[k],false);
-							}
-							if(si.param_x.log_on) graph.apply_log_x();
-							graph_list.push_back(graph);
-						}
-						
-						{			 // Plots slices in the y directions
-							auto graph = create_graph(sec_title,"CV vs "+name_y,name_y,"CV",UNSET,UNSET,UNSET,UNSET,UNSET,UNSET);
-							for(auto k = 0u; k < valx.size(); k++){
-								auto f = double(k)/(valx.size()-1);
-								auto colour = get_red_shade(f);
-								graph.add_uncertain_line(tab,3,col+4,col_true,4,SOLID_LINE,colour,name_x_bef+"="+tstr(valx[k]),2,valx[k],false);
-							}
-							if(si.param_y.log_on) graph.apply_log_x();
-							
-							graph_list.push_back(graph);
-						}
-					}
 				}
 
 				{
-					auto sec_title = "Posterior estimates for "+name_quant;
+					auto sec_title = "Posterior estimates for <e>"+name_quant+"</e>";
 
 					auto range = get_table_range(tab,col+1,col+2,col+3,col_true);
 					
-					if(col_true != UNSET){
-						auto graph = create_graph(sec_title,"True value",name_x,name_y,valx[0],valx[valx.size()-1],valy[0],valy[valy.size()-1],range.min,range.max);
-						graph.add_grid(tab,si.param_x.value_sim,si.param_y.value_sim,col_true);
-						if(si.param_x.log_on) graph.apply_log_x();
-						if(si.param_y.log_on) graph.apply_log_y();
-					
-						graph_list.push_back(graph);
-					}
-					
+					auto graph = create_graph(sec_title,"",name_x,name_y,valx[0],valx[valx.size()-1],valy[0],valy[valy.size()-1],range.min,range.max);
+							
 					for(auto c = col+1; c < col+4; c++){
 						string ti;
 						if(c == col+1) ti = "Post. mean";
 						if(c == col+2) ti = "CI min";
 						if(c == col+3) ti = "CI max";
+					
+						graph.add_grid(ti,tab,si.param_x.value_sim,si.param_y.value_sim,c);
 						
-						auto graph = create_graph(sec_title,ti,name_x,name_y,valx[0],valx[valx.size()-1],valy[0],valy[valy.size()-1],range.min,range.max);
-						graph.add_grid(tab,si.param_x.value_sim,si.param_y.value_sim,c);
-						if(si.param_x.log_on) graph.apply_log_x();
-						if(si.param_y.log_on) graph.apply_log_y();
-						
-						graph_list.push_back(graph);
-					}			
+						if(col_true != UNSET && c == col+1){
+							graph.add_grid("True Value",tab,si.param_x.value_sim,si.param_y.value_sim,col_true);
+						}
+					}		
+
+					if(si.param_x.log_on) graph.apply_log_x();
+					if(si.param_y.log_on) graph.apply_log_y();
+										
+					graph_list.push_back(graph);
 				}
+			}
 			
-				{
-					auto sec_title = "Posterior slice plots for "+name_quant;
+			if(tab_PA.nrow > 0){	
+				auto N = tab_PA.heading.size()-3;
+				for(auto i = 0u; i < N; i++){
+					auto name_quant = remove_quote(tab_PA.heading[i+3]);
+					remove_escape_char(name_quant);
 					
-					{			 // Plots slices in the x directions
-						auto graph = create_graph(sec_title,name_quant+" vs "+name_x,name_x,name_quant,UNSET,UNSET,UNSET,UNSET,UNSET,UNSET);
-						for(auto k = 0u; k < valy.size(); k++){
-							auto f = double(k)/(valy.size()-1);
-							auto colour = get_blue_shade(f);
-							graph.add_line(tab,2,col+1,4,SOLID_LINE,colour,name_y_bef+"="+tstr(valy[k]),3,valy[k]);
-							
-							if(name_quant == name_y_bef){
-								graph.add_const_line(valx[0],valx[valx.size()-1],valy[k],4,DASH_LINE,colour,"");
-							}							
-							else{
-								if(name_quant != name_x_bef && !value_unset[i]){
-									graph.add_line(tab,2,col,4,DASH_LINE,colour,"",3,valy[k]);
-								}
-							}
-						}
+					auto graph = create_graph("Prediction accuracy <e>"+name_quant+"</e>","",name_x,name_y,valx[0],valx[valx.size()-1],valy[0],valy[valy.size()-1],0,1);
+					graph.add_grid("",tab_PA,si.param_x.value_sim,si.param_y.value_sim,4+i);
 					
-						if(name_quant == name_x_bef){
-							graph.add_line(tab,2,2,4,DASH_LINE,"#000000","",3,valy[0]);
-						}		
-						
-						if(si.param_x.log_on) graph.apply_log_x();
-						if(name_quant == name_x_bef && si.param_x.log_on) graph.apply_log_y();
-						if(name_quant == name_y_bef && si.param_y.log_on) graph.apply_log_y();
-							
-						graph_list.push_back(graph);
-					}
+					if(si.param_x.log_on) graph.apply_log_x();
+					if(si.param_y.log_on) graph.apply_log_y();
 					
-					{			 // Plots slices in the y directions
-						auto graph = create_graph(sec_title,name_quant+" vs "+name_y,name_y,name_quant,UNSET,UNSET,UNSET,UNSET,UNSET,UNSET);
-						for(auto k = 0u; k < valx.size(); k++){
-							auto f = double(k)/(valx.size()-1);
-							auto colour = get_blue_shade(f);
-							graph.add_line(tab,3,col+1,4,SOLID_LINE,colour,name_x_bef+"="+tstr(valx[k]),2,valx[k]);
-							
-							if(name_quant == name_x_bef){
-								graph.add_const_line(valy[0],valy[valy.size()-1],valx[k],4,DASH_LINE,colour,"");
-							}							
-							else{
-								if(name_quant != name_y_bef && !value_unset[i]){
-									graph.add_line(tab,3,col,4,DASH_LINE,colour,"",2,valx[k]);
-								}
-							}
-						}
-						
-						if(name_quant == name_y_bef){
-							graph.add_line(tab,3,3,4,DASH_LINE,"#000000","",2,valx[0]);
-						}		
-					
-						if(si.param_y.log_on) graph.apply_log_x();
-						if(name_quant == name_x_bef && si.param_x.log_on) graph.apply_log_y();
-						if(name_quant == name_y_bef && si.param_y.log_on) graph.apply_log_y();
-						
-						graph_list.push_back(graph);
-					}
-				}
+					graph_list.push_back(graph);
+				}				
 			}
 		}
 		break;
 		
 	case TORNADO_PLOT: emsg("Should not be tornado"); break;
+	case UNSET_PLOT: emsg("Not here"); break;
 	}
 	
-	auto content = create_sim_study_file(graph_list,out_dir,si);
-	op.init(input);
-	op.create_sim_study(out_dir+"output.bici",content);
-	
-	cout << endl << "RESULTS: In directory '" << out_dir << "'." << endl;
-	cout << endl << "BICI-SCRIPT: File '" << out_dir << "output.bici'." << endl;
+	create_final_results(graph_list,out_dir,si,input,op);
 }
 
 
@@ -2471,14 +2748,12 @@ void SimStudy::alter_param(const SimStudyParam &param, SimStudyRun &ssr, double 
 
 	
 /// Sets up a 2d parameter scan
-void SimStudy::scan2d_setup(string spec_file, ExtFactor ext_factor, string file, int argc, char** argv) 
+void SimStudy::scan2d_setup(const SpecInfo &si, ExtFactor ext_factor, string file) 
 {
 	auto nc = num_core();
 	if(nc != 1) run_error("Setup requires only one core");
 	
 	if(!end_str(file,".bici")) run_error("The file does not end in '.bici'");
-	
-	auto si = load_spec_info(SCAN2D_PLOT,spec_file,file,argc,argv);
 	
 	auto out_dir = si.output_dir+"/";
 	auto run_dir = out_dir+"run/";
@@ -2505,7 +2780,7 @@ void SimStudy::scan2d_setup(string spec_file, ExtFactor ext_factor, string file,
 	
 		ncore_inf = det.nchain/det.num_per_core;
 	
-		delete_files(model,output,out_dir,run_dir,op_dir,spec_file);
+		delete_files(model,output,out_dir,run_dir,op_dir,si.spec_file);
 	
 		for(auto r = 0u; r < sim_study_run.size(); r++){
 			auto &ssr = sim_study_run[r];
@@ -2517,7 +2792,7 @@ void SimStudy::scan2d_setup(string spec_file, ExtFactor ext_factor, string file,
 		}
 	}
 	
-	run_sim_data(si,op_dir,sim_study_run,ncore_inf,ext_factor,file,"scan2d-res",spec_file);
+	run_sim_data(si,op_dir,sim_study_run,ncore_inf,ext_factor);
 }
 
 
@@ -2535,7 +2810,7 @@ bool SimStudy::is_tt_stat(string na) const
 double SimStudy::get_param_value(string na, const Model &model) const 
 {
 	if(is_tt_stat(na)) return UNSET;
-	
+
 	auto pr = get_param_ref(na,model);
 	
 	const auto &par = model.param[pr.th];
@@ -2557,7 +2832,7 @@ ParamRef SimStudy::get_param_ref(string na, const Model &model) const
 	ParamRef pr;
 	
 	auto th = 0u; while(th < param.size() && add_escape_char(param[th].name) != pna) th++;
-	if(th == param.size()) run_error("Could not find parameter '"+na+"'");
+	if(th == param.size()) run_error("Could not find parameter2 '"+na+"'");
 	
 	auto index = 0u;
 	

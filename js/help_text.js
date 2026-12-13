@@ -503,6 +503,10 @@ const report_text = "This can be used to create a PDF report which sumarises an 
 
 const import_text = "The following import options are available:\n• <b>Compartments</b> – Load multiple compartments from a file.\n• <b>Comp. Map</b> – Load multiple compartments represented by geographical boundary data from a GeoJSON file (geographical coordinates only).\n• <b>Transitions</b> – Load multiple transitions from a file.\nNote, when importing any existing compartments / transitions are removed.";
 
+const sim_study_text = "This section shows various graphs outlining the results of the simulation study.";
+
+const sim_study_grid_text = "This section shows various graphs outlining the results of the simulation study.\nIn the case of scan2d simulation studies, there are multiple different views that can be selected from on the right-hand menu:\n• <b>2d plot</b> – This shows a colour density map for a certain quantity of interest (<i>e.g.</i> a model parameter or derived quantity) as a function of the two scanned parameters. This may have several layers (<i>e.g.</i> posterior mean, true value <i>etc...</i>).\n• <b>x-cut</b> – This show multiple posterior mean curves (for each value of <i>y</i>) as a function of the <i>x</i> variable.\n• <b>y-cut</b> – Corresponding plot in the <i>y</i> direction.\n<b>x-cut select</b> – This show a cut in the posterior surface for a given selected value of <i>y</i> variable.\n<b>y-cut select</b> – Corresponding plot in the <i>y</i> direction.";
+
 
 const desc_text = "BICI allows users to provide a brief description of the model and any analysis performed. This is not only useful to keep track for personal use but also makes it easier and more transparent for others to understand what has been done.\nThe description can be edited by clicking on the “Edit” button. A markdown format is used, <i>i.e.</i> this allows for the following concise formatting: “# Title”, “## Subtitle”, “- Bullet point”, “*italic text*” and “**bold text**”. Parameters can be added by enclosing in dollar symbols, <i>e.g.</i> “$a$” or “$b^super_sub$”.";
 

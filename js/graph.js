@@ -2613,7 +2613,7 @@ class Graph
 		let timepoint = this.op.timepoint;
 		let anim = this.animation;
 
-		if(timepoint && anim.playing == false){
+		if(timepoint && (anim.playing == false || inter.export)){
 			let si = 1.2*lab_sc;
 			lay.add_button({te:"t = "+precision(timepoint[anim.playframe],4), x:lay.dx/2-3, y:0.3, dx:6, dy:si, type:"CenterText", font:get_font(si)}); 
 		}
@@ -2687,19 +2687,23 @@ class Graph
 			{	
 				lay.add_button({x:playbar_mar, y:0.4, dx:lay.dx-2*playbar_mar, dy:1.1, type:"Timebar", ac:"Timebar"});
 					
-				let play_r = 1;
-				lay.add_button({x:lay.dx/2-play_r, y:lay.dy-2*play_r, dx:2*play_r, dy:2*play_r, type:"PlayButton", ac:"PlayButton"});
-				
-				let dx = 3;
-				lay.add_button({x:lay.dx/2-dx-play_r, y:lay.dy-2*play_r, dx:2*play_r, dy:2*play_r, type:"PlayBackward", ac:"PlayBackward"});
+				if(!inter.export_image){
+					let play_r = 1;
+					lay.add_button({x:lay.dx/2-play_r, y:lay.dy-2*play_r, dx:2*play_r, dy:2*play_r, type:"PlayButton", ac:"PlayButton"});
 					
-				lay.add_button({x:lay.dx/2+dx-play_r, y:lay.dy-2*play_r, dx:2*play_r, dy:2*play_r, type:"PlayForward", ac:"PlayForward"});
-				
-				lay.add_button({x:2.4, y:yz+0.2, dx:1.4, dy:1.4, ac:"Settings", type:"Settings"});
+					let dx = 3;
+					lay.add_button({x:lay.dx/2-dx-play_r, y:lay.dy-2*play_r, dx:2*play_r, dy:2*play_r, type:"PlayBackward", ac:"PlayBackward"});
+						
+					lay.add_button({x:lay.dx/2+dx-play_r, y:lay.dy-2*play_r, dx:2*play_r, dy:2*play_r, type:"PlayForward", ac:"PlayForward"});
+					
+					lay.add_button({x:2.4, y:yz+0.2, dx:1.4, dy:1.4, ac:"Settings", type:"Settings"});
+				}
 			}
 			break;
 		}
 		
+		if(inter.export_image) return;
+			
 		switch(this.type){
 		case "CompMatrix": case "CompMatrixAnim":
 			lay.add_button({x:xslid, y:yz+0.5, dx:5, dy:1, info:inter.compmatrix_slider, ac:"Slider", type:"Slider"});
@@ -3181,18 +3185,22 @@ class Graph
 			}
 			
 			switch(name){
-			case "GraphContent": case "ParamPriorContent": case "ParamMultContent":
+			case "GraphContent": case "AnimControls": 
+			case "ParamPriorContent": case "ParamMultContent":
+			case "DescriptionContent":
 			case "Axes": case "TimeAxis": case "RightBotMenu": case "TableContent":
 			case "AnnotationMap": case "Annotation": case "PointLabel": 
 			case "Compartment": case "Transition":	
 			case "GraphAnnotations": case "GraphCompartments":
 			case "GraphTransitions":
 				{
-					if(lay.name == "TableContent"){
+					switch(name){     // Extend canvas so all content is fit within
+					case "ParamPriorContent": case "ParamMultContent":
+					case "DescriptionContent": case "TableContent":
 						let box = get_but_box(lay.but);
-					
 						if(box.xmax > lay.dx){ lay.dx = box.xmax; lay.inner_dx = box.xmax; }
 						if(box.ymax > lay.dy){ lay.dy = box.ymax; lay.inner_dy = box.ymax; }
+						break;
 					}
 					
 					if(lay.x < xmin) xmin = lay.x;
@@ -3234,6 +3242,7 @@ class Graph
 		let outcan = document.createElement('canvas');
 		outcan.width = w;
 		outcan.height = h;
+		
 		let outcv = outcan.getContext('2d');
 	
 		outcv.beginPath();
@@ -3266,9 +3275,17 @@ class Graph
 			cv.stroke();
 		}
 		else{
-			outcant = this.trim_image(outcv,outcan,fix_ratio);
+			switch(this.type){
+			case "Compartment": case "Density":
+				outcant = outcan; 
+				break;
+			
+			default:
+				outcant = this.trim_image(outcv,outcan,fix_ratio);
+				break;
+			}
 		}
-
+		
 		inter.export_image = false;
 		
 		inter.printing = false;
@@ -3378,6 +3395,9 @@ class Graph
 		
 		let wt = xmax-xmin;
 		let ht = ymax-ymin;
+	
+		wt = Math.floor(wt/2)*2;
+		ht = Math.floor(ht/2)*2;
 	
 		let outcant = document.createElement('canvas');
 		outcant.width = wt;
@@ -3554,7 +3574,6 @@ class Graph
 		}
 		else{
 			start_loading_symbol(0,"mp4");
-				
 			this.spw = spawn(exfi,["-y","-f","image2","-framerate",inter.fps,"-i",directory+"/%05d.png","-c:v","libx264","-r","30","-pix_fmt","yuv420p",filename]);
 			
 			this.spw.stdout.on('data', function (data) {

@@ -420,18 +420,44 @@ function right_sim_study()
 }
 
 
+/// Gets a red shade
+function get_red_shade(f) 
+{
+	let ma = 240.0;	
+	return "rgb("+ Math.floor(ma)+","+Math.floor(ma*(1-f))+","+Math.floor(ma*(1-f))+")";
+}
+	
+	
+/// Gets a blue shade
+function get_blue_shade(f) 
+{
+	let ma = 240.0;	
+	return "rgb("+Math.floor(ma*(1-f))+","+Math.floor(ma*(1-f))+","+Math.floor(ma)+")";
+}
+
+
 /// Adds the graphs from simulation study
 function add_sim_study_buts(lay)
 {
 	let cx = corner.x;
 	let cy = corner.y;
 
-	let gr = model.sim_study_data[inter.sim_study_num];
+	let num = inter.sim_study_num;
+	
+	let gr = model.sim_study_data[num];
 	let title = "";
 	if(gr.sec_title != "") title += gr.sec_title+": ";
-	title += gr.title+" ("+(inter.sim_study_num+1)+" / "+ model.sim_study_data.length+")";
+	if(gr.title != "") title += gr.title;
+	else{
+		if(gr.layer_sel != undefined) title += gr.layer_list[gr.layer_sel.value].name;
+	}
 	
-	cy = lay.add_title(title,cx,cy,{te:ind_sing_tt_plot_text});
+	title += " ("+(num+1)+" / "+model.sim_study_data.length+")";
+	
+	let help = sim_study_text;
+	if(gr.grid) help = sim_study_grid_text;
+	
+	cy = lay.add_title(title,cx,cy,{title:"Simualtion study plots",te:help});
 	cy += 1;
 
 	let key = [];
@@ -446,89 +472,315 @@ function add_sim_study_buts(lay)
 		let gr = model.sim_study_data[inter.sim_study_num];
 	
 		let grid_on = false;
+		let cut_on = false;
+		let cut_name;
 		
-		for(let i = 0; i < gr.ele.length; i++){
-			let el = gr.ele[i];
-		
-			if(el.type == "grid"){
-				let value_x = el.value_x;
-				let value_y = el.value_y;
-				let grid_value = el.grid_value;
+		if(gr.layer_sel != undefined){   // Grid plot
+			let grid_value_true, grid_value_CImin, grid_value_CImax;
+			
+			let k = gr.layer_sel.value;
+			switch(inter.scan_view.te){
+			case "x-cut": case "y-cut": 
+			case "x-cut select": case "y-cut select": 
+				k = 0; 
+				for(let j = 0; j < gr.ele.length; j++){
+					let el = gr.ele[j];
+					switch(el.name){
+					case "True Value": grid_value_true = el.grid_value; break;
+					case "CI min": grid_value_CImin = el.grid_value; break;
+					case "CI max": grid_value_CImax = el.grid_value; break;
+					}
+				}
+				break;
+			}
 				
-				let NX = value_x.length;
-				let NY = value_y.length;
-				let grx = 1+Math.floor(200/NX);
-				let gry = 1+Math.floor(200/NY);
-				
-				grid_on = true;
-				
-				data.push({type:"GridBack", x:gr.xmin, y:gr.ymin, x2:gr.xmax, y2:gr.ymax});
-				
-				for(let jj = 0; jj < NY-1; jj++){
-					for(let ii = 0; ii < NX-1; ii++){
-						let xmi = value_x[ii], xma = value_x[ii+1];
-						let ymi = value_y[jj], yma = value_y[jj+1];
-						let dx = xma-xmi;
-						let dy = yma-ymi;
-						
-						let val1 = grid_value[jj*NX+ii];
-						let val2 = grid_value[jj*NX+ii+1];
-						let val3 = grid_value[(jj+1)*NX+ii];
-						let val4 = grid_value[(jj+1)*NX+ii+1];
-						
-						for(jjg = 0; jjg < gry; jjg++){
-							for(iig = 0; iig < grx; iig++){
-								let x = xmi+dx*iig/grx;
-								let y = ymi+dy*jjg/gry;
-								
-								let px = (iig+0.5)/grx, py = (jjg+0.5)/gry;
-								let value = 0, nvalue = 0, n = 0, dist;
-								
-								if(val1 != false){
-									value += (1-px)*(1-py)*val1;
-									nvalue += (1-px)*(1-py);
-									n++;
-								}
-								else dist = px+py;
-								
-								if(val2 != false){
-									value += (px)*(1-py)*val2;
-									nvalue += (px)*(1-py);
-									n++;
-								}
-								else dist = (1-px)+py;
-								
-								if(val3 != false){
-									value += (1-px)*(py)*val3;
-									nvalue += (1-px)*(py);
-									n++;
-								}
-								else dist = px+(1-py);
-								
-								if(val4 != false){
-									value += (px)*(py)*val4;
-									nvalue += (px)*(py);
-									n++;
-								}
-								else dist = (1-px)+(1-py);
-								
-								if(n == 4 || (n == 3 && dist > 1)){
-									data.push({type:"GridEle", x:x, y:y, x2:x+dx/grx, y2: y+dy/gry, value:value/nvalue}); 
+			let el = gr.ele[k];
+			cut_name = el.name;
+			
+			let value_x = el.value_x;
+			let value_y = el.value_y;
+			let grid_value = el.grid_value;
+			
+			let NX = value_x.length;
+			let NY = value_y.length;
+					
+			switch(inter.scan_view.te){
+			case "2d plot":
+				{
+					let grx = 1+Math.floor(200/NX);
+					let gry = 1+Math.floor(200/NY);
+					
+					grid_on = true;
+					
+					data.push({type:"GridBack", x:gr.xmin, y:gr.ymin, x2:gr.xmax, y2:gr.ymax});
+					
+					for(let jj = 0; jj < NY-1; jj++){
+						for(let ii = 0; ii < NX-1; ii++){
+							let xmi = value_x[ii], xma = value_x[ii+1];
+							let ymi = value_y[jj], yma = value_y[jj+1];
+							let dx = xma-xmi;
+							let dy = yma-ymi;
+							
+							let val1 = grid_value[jj*NX+ii];
+							let val2 = grid_value[jj*NX+ii+1];
+							let val3 = grid_value[(jj+1)*NX+ii];
+							let val4 = grid_value[(jj+1)*NX+ii+1];
+							
+							for(jjg = 0; jjg < gry; jjg++){
+								for(iig = 0; iig < grx; iig++){
+									let x = xmi+dx*iig/grx;
+									let y = ymi+dy*jjg/gry;
+									
+									let px = (iig+0.5)/grx, py = (jjg+0.5)/gry;
+									let value = 0, nvalue = 0, n = 0, dist;
+									
+									if(val1 != false){
+										value += (1-px)*(1-py)*val1;
+										nvalue += (1-px)*(1-py);
+										n++;
+									}
+									else dist = px+py;
+									
+									if(val2 != false){
+										value += (px)*(1-py)*val2;
+										nvalue += (px)*(1-py);
+										n++;
+									}
+									else dist = (1-px)+py;
+									
+									if(val3 != false){
+										value += (1-px)*(py)*val3;
+										nvalue += (1-px)*(py);
+										n++;
+									}
+									else dist = px+(1-py);
+									
+									if(val4 != false){
+										value += (px)*(py)*val4;
+										nvalue += (px)*(py);
+										n++;
+									}
+									else dist = (1-px)+(1-py);
+									
+									if(n == 4 || (n == 3 && dist > 1)){
+										data.push({type:"GridEle", x:x, y:y, x2:x+dx/grx, y2: y+dy/gry, value:value/nvalue}); 
+									}
 								}
 							}
 						}
 					}
+					
+					for(let jj = 0; jj < NY; jj++){
+						for(let ii = 0; ii < NX; ii++){
+							if(grid_value[jj*NX+ii] == false){
+								data.push({type:"GridNoRun", x:value_x[ii], y:value_y[jj]}); 
+							}
+						}
+					}		
 				}
+				break;
 				
-				for(let jj = 0; jj < NY; jj++){
-					for(let ii = 0; ii < NX; ii++){
-						if(grid_value[jj*NX+ii] == false){
-							data.push({type:"GridNoRun", x:value_x[ii], y:value_y[jj]}); 
+			case "x-cut":
+				{
+					cut_on = "x";
+					
+					// Determines if true values all the same
+					let true_all_same = false;
+					if(grid_value_true){
+						true_all_same = true;
+						for(let j = NY-1; j >= 0; j--){
+							for(let i = 0; i < NX; i++){
+								if(grid_value_true[j*NX+i] != grid_value_true[0*NX+i]) true_all_same = false;
+							}
 						}
 					}
-				}					
+								
+					for(let j = NY-1; j >= 0; j--){
+						let f = j/(NY-1);
+						
+						let po = [];
+						for(let i = 0; i < NX; i++){
+							let val = grid_value[j*NX+i];
+							if(val != false) po.push({x:value_x[i],y:val});
+						}
+						
+						let col;
+						if(gr.red_grid == "true") col = get_red_shade(f);
+						else col = get_blue_shade(f);		
+					
+						if(po.length > 0){
+							data.push({type:"Line", col:col, point:po, dash:0, thick:2});
+							key.push({type:"Line", te:String(value_y[j]), col:col});
+						}
+						
+						if(grid_value_true && (!true_all_same || j == 0)){
+							let col2 = col; if(true_all_same) col2 = BLACK;
+							
+							let po = [];
+							for(let i = 0; i < NX; i++){
+								let val = grid_value_true[j*NX+i];
+								if(val != false) po.push({x:value_x[i],y:val});
+							}
+							
+							if(po.length > 0){
+								data.push({type:"Line", col:col2, point:po, dash:1, thick:1});
+							}
+						}
+					}
+				}
+				break;
+			
+			case "x-cut select":
+				{
+					cut_on = "x";
+				
+					let col = BLUE;
+					if(gr.red_grid == "true") col = RED;
+					
+					let j = gr.x_cut_set_sel.value;
+					
+					if(!grid_value_CImin){
+						let po = [];
+						for(let i = 0; i < NX; i++){
+							let val = grid_value[j*NX+i];
+							if(val != false) po.push({x:value_x[i],y:val});
+						}
+						if(po.length > 0){
+							data.push({type:"Line", col:col, point:po, dash:0, thick:2});
+						}
+					}
+					else{
+						for(let i = 0; i < NX; i++){
+							let k = j*NX+i;
+							let val = grid_value[k];
+							if(val != false){
+								data.push({type:"Cross", col:BLACK, x:value_x[i], y:val});
+								
+								let min = grid_value_CImin[k];
+								let max = grid_value_CImax[k];							
+								data.push({type:"ErrorBar", x:value_x[i], ymin:min, y:val, ymax:max, col:BLACK});
+							}									
+						}
+					}
+							
+					if(grid_value_true){
+						let po = [];
+						for(let i = 0; i < NX; i++){
+							let val = grid_value_true[j*NX+i];
+							if(val != false) po.push({x:value_x[i],y:val});
+						}
+						
+						if(po.length > 0){
+							data.push({type:"Line", col:col, point:po, dash:1, thick:2});
+						}
+					}
+				}
+				break;
+				
+			case "y-cut":
+				{
+					cut_on = "y";
+					
+					// Determines if true values all the same
+					let true_all_same = false;
+					if(grid_value_true){
+						true_all_same = true;
+						for(let i = NX-1; i >= 0; i--){
+							for(let j = 0; j < NY; j++){
+								if(grid_value_true[j*NX+i] != grid_value_true[j*NX+0]) true_all_same = false;
+							}
+						}
+					}
+					
+					for(let i = NX-1; i >= 0; i--){
+						let f = i/(NX-1);
+							
+						let po = [];
+						for(let j = 0; j < NY; j++){
+							let val = grid_value[j*NX+i];
+							if(val != false) po.push({x:value_y[j],y:val});
+						}
+						
+						let col;
+						if(gr.red_grid == "true") col = get_red_shade(f);
+						else col = get_blue_shade(f);		
+					
+						if(po.length > 0){
+							data.push({type:"Line", col:col, point:po, dash:0, thick:2});
+							key.push({type:"Line", te:String(value_x[i]), col:col});
+						}
+						
+						if(grid_value_true && (!true_all_same || i == 0)){
+							let col2 = col; if(true_all_same) col2 = BLACK;
+							
+							let po = [];
+							for(let j = 0; j < NY; j++){
+								let val = grid_value_true[j*NX+i];
+								if(val != false) po.push({x:value_y[j],y:val});
+							}
+							
+							if(po.length > 0){
+								data.push({type:"Line", col:col2, point:po, dash:1, thick:1});
+							}
+						}
+					}
+				}
+				break;
+				
+			case "y-cut select":
+				{
+					cut_on = "y";
+				
+					let col = BLUE;
+					if(gr.red_grid == "true") col = RED;
+					
+					let i = gr.y_cut_set_sel.value;
+					
+					if(!grid_value_CImin){
+						let po = [];
+						for(let j = 0; j < NY; j++){
+							let val = grid_value[j*NX+i];
+							if(val != false) po.push({x:value_y[j],y:val});
+						}
+						if(po.length > 0){
+							data.push({type:"Line", col:col, point:po, dash:0, thick:2});
+						}
+					}
+					else{
+						for(let j = 0; j < NY; j++){
+							let k = j*NX+i;
+							let val = grid_value[k];
+							if(val != false){
+								data.push({type:"Cross", col:BLACK, x:value_y[j], y:val});
+								
+								let min = grid_value_CImin[k];
+								let max = grid_value_CImax[k];							
+								data.push({type:"ErrorBar", x:value_y[j], ymin:min, y:val, ymax:max, col:BLACK});
+							}									
+						}
+					}
+							
+					if(grid_value_true){
+						let po = [];
+						for(let j = 0; j < NY; j++){
+							let val = grid_value_true[j*NX+i];
+							if(val != false) po.push({x:value_y[j],y:val});
+						}
+						
+						if(po.length > 0){
+							data.push({type:"Line", col:col, point:po, dash:1, thick:2});
+						}
+					}
+				}
+				break;
 			}
-			else{
+		}
+		else{  // Normal plot
+			for(let i = 0; i < gr.ele.length; i++){
+				let el = gr.ele[i];
+			
+				if(el.type == "grid") error("Should not be grid");
+			
 				let dash = 0;
 				switch(el.line_type){
 				case "solid": dash = 0;	break;
@@ -566,8 +818,11 @@ function add_sim_study_buts(lay)
 							let pos = el.pos[j];
 							po.push({x:Number(pos.x),y:Number(pos.y)});
 						}		
-						data.push({type:"Line", col:el.col, point:po, dash:dash, thick:thick});
-						if(el.key != "") key.push({type:"Line", te:el.key, col:el.col});
+						
+						if(po.length > 0){
+							data.push({type:"Line", col:el.col, point:po, dash:dash, thick:thick});
+							if(el.key != "") key.push({type:"Line", te:el.key, col:el.col});
+						}
 					}
 					break;
 					
@@ -599,16 +854,36 @@ function add_sim_study_buts(lay)
 			}
 		}
 	
-		let op = {x_label:gr.x_label, x_param:true, y_label:gr.y_label, y_param:true, key:key, log_x:gr.log_x, log_y:gr.log_y};
+		let op;
+	
+		switch(cut_on){
+		case "x":
+			op = {x_label:gr.x_label, x_param:true, y_label:cut_name, key:key, log_x:gr.log_x, log_y:false};
 
-	//key.push({type:"Line", te:key_na, col:col, c:c});
-
-		if(gr.xmin && gr.xmax){
-			op.def_xrange = { min:Number(gr.xmin), max:Number(gr.xmax)}; 
-		}
+			if(gr.xmin && gr.xmax){
+				op.def_xrange = { min:Number(gr.xmin), max:Number(gr.xmax)}; 
+			}
+			break;
 		
-		if(gr.ymin && gr.ymax){
-			op.def_yrange = { min:Number(gr.ymin), max:Number(gr.ymax)}; 
+		case "y":
+			op = {x_label:gr.y_label, x_param:true, y_label:cut_name, key:key, log_x:gr.log_y, log_y:false};
+					
+			if(gr.ymin && gr.ymax){
+				op.def_xrange = { min:Number(gr.ymin), max:Number(gr.ymax)}; 
+			}
+			break;
+			
+		default:		
+			op = {x_label:gr.x_label, x_param:true, y_label:gr.y_label, y_param:true, key:key, log_x:gr.log_x, log_y:gr.log_y};
+
+			if(gr.xmin && gr.xmax){
+				op.def_xrange = { min:Number(gr.xmin), max:Number(gr.xmax)}; 
+			}
+		
+			if(gr.ymin && gr.ymax){
+				op.def_yrange = { min:Number(gr.ymin), max:Number(gr.ymax)}; 
+			}
+			break;
 		}
 		
 		if(grid_on){
@@ -620,6 +895,7 @@ function add_sim_study_buts(lay)
 		}
 		else{
 			if(gr.y_label == ""){ op.no_y_expand = true; op.yaxis = false;} // For tornado plots
+		
 			inter.graph.define("Line plot","Graph",data,op);
 		}
 		
@@ -673,7 +949,7 @@ function add_page_fig(title,subfig,page,single)
 			if(k < n){
 				let sf = subfig[k];
 				
-				let el = {type:"subfig", x:c*dx, dx:dx, dy:dy, sf:sf};
+				let el = {type:"subfig", x:c*dx, dx:dx, dy:dy, sf:sf, single:single};
 				
 				add_page_element(page,el);
 			}
@@ -705,6 +981,12 @@ function get_page_store()
 	}
 
 	page_store.sim_study_num = inter.sim_study_num;
+	
+	if(model.sim_study_data){
+		page_store.sim_study_data = copy(model.sim_study_data);
+	}
+	
+	page_store.scan_view = copy(inter.scan_view);
 
 	let res = get_report_res();
 	if(res != undefined) page_store.pf = copy(res.plot_filter);
@@ -771,8 +1053,16 @@ function setup_image(sf)
 	
 	if(sf.subpage != undefined) newpa.su = sf.subpage;
 		
-	if(sf.ss_num != undefined) inter.sim_study_num = sf.ss_num;
-		
+	if(sf.ss_num != undefined){
+		inter.sim_study_num = sf.ss_num;
+	
+		if(sf.lay_num != undefined){
+			let gr = model.sim_study_data[inter.sim_study_num];
+			gr.layer_sel.value = sf.lay_num;
+			inter.scan_view.te = sf.view;
+		}
+	}
+	
 	let res = get_report_res();
 	if(sf.siminf != undefined) res = get_siminf_res(sf.siminf);
 	
@@ -868,6 +1158,12 @@ function restore_page()
 	
 	inter.sim_study_num = ps.sim_study_num;
 	
+	if(ps.sim_study_data){
+		model.sim_study_data = ps.sim_study_data;
+	}
+	
+	inter.scan_view = ps.scan_view;
+		
 	switch(inter.report_radio.value){
 	case "Inference": model.inf_res.plot_filter = ps.pf; break;
 	case "Simulation": model.sim_res.plot_filter = ps.pf; break;
@@ -1057,18 +1353,23 @@ function report_intro(page)
 		
 	add_main_title(title,page);
 	
-	const date = new Date();
-	
-	add_page_text("This report provides any overall summary of analysis generated on "+date.getDate()+"/"+date.getMonth()+"/"+date.getFullYear()+" by BICI "+bici_version+".",page);
-	
 	if(value == "Sim. Study"){
-		add_page_text("",page);
+		let ssi = model.sim_study_info;
+	
+		add_page_text("This report provides an overall summary of analysis performed on "+ssi.time+".",page);
+	
+		add_page_text("It was generated by "+ssi.version+".",page);
+	
 		add_page_text("",page);
 		return;
 	}
 	
 	let res = get_report_res();
 	
+	add_page_text("This report provides an overall summary of analysis performed on "+res.plot_filter.time_proc+".",page);
+	
+	add_page_text("It was generated by "+res.plot_filter.version_proc+".",page);
+
 	let det = res.plot_filter.details;
 	
 	{
@@ -1145,12 +1446,41 @@ function report_data_spec(page)
 	add_page_gap(page,page_gap_big);
 }
 
+/// Output compartmental model
+function report_desc(page)
+{
+	let te = model.description.te;
+	if(te == default_desc) return;
+	
+	add_page_title("Description",page);
+	
+	// Gets ratio of description page
+	let dx = page_char_wid-menu_width-2*corner.x-5;
+	let lay = new Layer("",0,0,dx,0,{});
+	lay.inner_dx = dx;
+	
+	add_description_content(lay);
+	
+	let box = get_but_box(lay.but);
+		
+	let dy = box.ymax-box.ymin+2*trimy_mar;
+	
+	let ratio = dy/dx;
+	if(ratio > ratio_max) ratio = ratio_max;
+	
+	let subfig = [];
+	subfig.push({page:"Model", title:"", su:"Description", ratio:ratio});
+		
+	add_page_fig("",subfig,page,true);
+	
+	add_page_gap(page,page_gap_big);
+}
+
 		
 /// Output compartmental model
 function report_model(page)
 {
 	add_page_title("Model",page);
-	
 	
 	for(let p = 0; p < model.species.length; p++){
 		let subfig = [];
@@ -1576,30 +1906,57 @@ function report_simstudy(page)
 		
 		if(sec_title != gr.sec_title){
 			if(subfig.length > 0){
-				let title = sec_title; if(title != "") title = "[[picture]]"+title;
-				add_page_fig(title,subfig,page);
+				add_page_figure(sec_title,subfig,page);
 				subfig = [];
 			}
 			sec_title = gr.sec_title;
 		}
 	
-		let sub_ti = gr.title;
-		if(begin_str(sub_ti,"Tornado plot")) sub_ti = "";
-		if(begin_str(sub_ti,"Parameter")) sub_ti = "";
-		subfig.push({page:"Sim. Study", title:sub_ti, ss_num:i});
+		if(gr.layer_sel != undefined){
+			for(let j = 0; j < gr.layer_list.length; j++){
+				let ll = gr.layer_list[j];
+				if(ll.name != "CI min" && ll.name != "CI max"){
+					let sf = {page:"Sim. Study", title:ll.name, ss_num:i, lay_num:j, view:"2d plot"};
+					subfig.push(sf);		
+				}
+			}
+			
+			{
+				let ll = gr.layer_list[0];
+				let sf = {page:"Sim. Study", title:ll.name, ss_num:i, lay_num:0, view:"x-cut"};
+				subfig.push(sf);		
+			}
+		}
+		else{
+			let sub_ti = gr.title;
+			if(begin_str(sub_ti,"Tornado plot")) sub_ti = "";
+			if(begin_str(sub_ti,"Parameter")) sub_ti = "";
+			let sf = {page:"Sim. Study", title:sub_ti, ss_num:i};
+		
+			subfig.push(sf);
+		}
 	}
 	
 	if(subfig.length > 0){
-		let title = sec_title;
-		if(title != "") title = "[[picture]]"+title;
-		add_page_fig(title,subfig,page);
+		add_page_figure(sec_title,subfig,page)
+		subfig = [];
 	}
-	
-	pr("page");
-	pr(page);
 }
 	
+
+/// Adds a figure to a page
+function add_page_figure(sec_title,subfig,page)
+{
+	let title = sec_title; 
 	
+	if(title != "") title = "[[picture]]"+title;
+	title = title.replace(/<e>/g,"");
+	title = title.replace(/<\/e>/g,"");
+
+	add_page_fig(title,subfig,page);
+}
+
+				
 /// Creates a report from all the inferred results
 function report() 
 {
@@ -1624,6 +1981,8 @@ function report()
 	let siminf = get_report_res().siminf;
 	
 	report_intro(page);
+	
+	report_desc(page);
 	
 	report_model(page);
 
@@ -1658,9 +2017,10 @@ function contains_content()
 	for(let l = 0; l < inter.layer.length; l++){
 		let lay = inter.layer[l];
 		let name = lay.name;
-			
+	
 		switch(name){
 		case "GraphContent": case "ParamPriorContent":
+		case "DescriptionContent":
 		case "ParamMultContent":
 		case "TableContent":
 		case "Compartment": case "Transition":	
@@ -1736,7 +2096,6 @@ function process_page_ele()
 						
 						let te = el.te;
 						
-						pr(te+" tit");
 						if(begin_str(te,"[[picture]]")){
 							let can = get_title_pic(te.substr(11)); 
 							let ddy = el.dy;
@@ -1794,7 +2153,6 @@ function process_page_ele()
 							}
 							else{
 								if(!contains_content()) return;
-								
 								//if(inter.graph.init != true && subtab_name() == "Results") return;
 								
 								get_im.gen = true;
@@ -1810,6 +2168,8 @@ function process_page_ele()
 									type = "MAKETABLE";
 									fac = image_scale_factor;
 								}
+								
+								if(el.single == true) fac = image_scale_factor;
 								
 								let can = inter.graph.export_image(fac,type);
 								if(can == undefined) return;
@@ -1840,10 +2200,12 @@ function process_page_ele()
 									let cdy = 0.1*ddy;
 									let cdx = cdy*can.width/can.height;
 								
-									let op = inter.graph.op;
+									let gr = inter.graph;
+									let op = gr.op;
+								
 									let sh = 0;
-									if(tab_name() == "Sim. Study" && op.key && op.key.length > 0) sh = 0.06;
-									
+									if(tab_name() == "Sim. Study" && ((op.key && op.key.length > 0) || gr.colour_key)) sh = 0.06;
+								
 									doc.addImage(can,'PNG',x+ddx/2-cdx/2-sh*ddx,y+0.02*ddy,cdx,cdy);
 								}
 							}
